@@ -81,6 +81,9 @@
       @if (loading()) {
         <p class="loading-progress" role="status">Wczytywanie listy Pokémonów…</p>
       }
+      @if (loadError(); as error) {
+        <p class="loading-error" role="alert">{{ error }}</p>
+      }
       <app-serebii-table
         [game]="selectedGame()!"
         [pokemonList]="visiblePokemon()"

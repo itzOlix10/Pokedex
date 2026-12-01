@@ -83,3 +83,17 @@ body {
 .evolution-section .gigantamax-badge { width: fit-content; padding: 2px 5px; border-radius: 999px; background: rgba(255,132,132,.16); color: #ffaaaa !important; font-weight: 800; letter-spacing: .05em; }
 .evolution-section .evolution-empty { margin: 8px 0 0; color: #aab8cb; font-size: 10px; }
 @media (max-width: 420px) { .evolution-section .evolution-children { grid-template-columns: 1fr; } }
+.loading-error {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 154, 154, 0.35);
+  border-radius: 12px;
+  background: rgba(112, 53, 68, 0.28);
+  color: #ffb4b4;
+  font-size: 13px;
+}
+.detail-hero .shiny-toggle { position: absolute; right: 14px; bottom: 14px; z-index: 2; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid rgba(141,191,255,.38); border-radius: 50%; background: #213a58; color: #aab8cb; cursor: pointer; transition: background .16s ease, color .16s ease, transform .16s ease; }
+.detail-hero .shiny-toggle:hover { transform: scale(1.08); color: #ffe28a; }
+.detail-hero .shiny-toggle.active { border-color: #ffe28a; background: #5b4b2b; color: #ffe28a; }
+.detail-hero .shiny-toggle svg { width: 19px; height: 19px; fill: currentColor; }
+.detail-hero .shiny-toggle:focus-visible { outline: 2px solid #ffe28a; outline-offset: 3px; }

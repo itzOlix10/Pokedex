@@ -62,11 +62,11 @@ interface EvolutionCard {
 }
 interface EvolutionTreeNode extends EvolutionCard {
   children: EvolutionTreeNode[];
-  regionalForms: EvolutionCard[];
   megaForms: EvolutionCard[];
   gigantamaxForms: EvolutionCard[];
 }
 interface EvolutionEra { id: string; label: string; tree: EvolutionTreeNode; }
+interface RegionalFormOption { name: string; label: string; }
 interface SpeciesEvolutionInfo { chainUrl: string; generation: number; varieties: ApiResource[]; }
 interface PokemonFormApi { name: string; form_name: string; is_mega: boolean; pokemon: ApiResource; trigger_conditions: { trigger: string; name: string }[]; }
 
@@ -264,7 +264,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       </section>
 
       <section class="pokemon-grid" aria-label="Lista Pokémonów">
-        @for (pokemon of filteredPokemon(); track pokemon.dex) {
+        @for (pokemon of filteredPokemon(); track pokemon.sprite) {
           <article class="pokemon-card" (click)="openDetails(pokemon)">
             <div class="card-top">
               <span class="dex-number">{{ pokemon.dex }}</span><button
@@ -329,10 +329,14 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           <button type="button" class="detail-close" (click)="detailsOnly() ? backToRegions.emit() : closeDetails()" [attr.aria-label]="detailsOnly() ? 'Wróć na stronę Start' : 'Zamknij szczegóły'">{{ detailsOnly() ? '←' : '×' }}</button>
           <div class="detail-hero">
             <span class="detail-dex">{{ pokemon.dex }}</span><img
-              [src]="pokemon.sprite"
-              [alt]="pokemon.name"
+              [src]="detailSprite(pokemon)"
+              [alt]="showShiny() ? 'Shiny ' + pokemon.name : pokemon.name"
               decoding="async"
+              (error)="onDetailSpriteError()"
             />
+            <button type="button" class="shiny-toggle" [class.active]="showShiny()" [attr.aria-label]="showShiny() ? 'Pokaż zwykłego Pokémona' : 'Pokaż shiny Pokémona'" [attr.aria-pressed]="showShiny()" [title]="showShiny() ? 'Pokaż zwykłą wersję' : 'Pokaż wersję shiny'" (click)="showShiny.update((value) => !value)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L2.9 9.4l6.3-.9L12 2.8Z" /></svg>
+            </button>
           </div>
           <div class="detail-title">
             <p>Pokémon</p>
@@ -342,6 +346,15 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                 <app-type-badge [type]="type" />
               }
             </div>
+            @if (regionalFormOptions().length > 1) {
+              <div class="regional-form-switcher" role="group" aria-label="Wybierz formę Pokémona">
+                @for (form of regionalFormOptions(); track form.name) {
+                  <button type="button" [class.active]="selectedRegionalForm() === form.name" [attr.aria-pressed]="selectedRegionalForm() === form.name" (click)="selectRegionalForm(form.name)">
+                    {{ form.label }}
+                  </button>
+                }
+              </div>
+            }
           </div>
           <section class="detail-section">
             <h3>Umiejętności</h3>
@@ -383,7 +396,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
               <div class="evolution-tree">
                 <ng-container [ngTemplateOutlet]="evolutionNode" [ngTemplateOutletContext]="{ $implicit: root }" />
               </div>
-              @if (!root.children.length && !root.regionalForms.length && !root.megaForms.length && !root.gigantamaxForms.length) {
+              @if (!root.children.length && !root.megaForms.length && !root.gigantamaxForms.length) {
                 <p class="evolution-empty">Ten Pokémon nie ma dalszych ewolucji.</p>
               }
               } @else if (!evolutionLoading()) {
@@ -402,23 +415,6 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                   </span>
                   @if (node.isCurrent) { <span class="current-dot" aria-hidden="true"></span> }
                 </button>
-                @if (node.regionalForms.length) {
-                  <div class="regional-forms">
-                    <p>Formy regionalne</p>
-                    <div class="evolution-list regional-list">
-                      @for (regional of node.regionalForms; track regional.pokemon.sprite) {
-                        <button type="button" class="evolution-card regional-form-card" [class.is-current]="regional.isCurrent" (click)="openEvolution(regional)" [attr.aria-label]="'Otwórz szczegóły: ' + regional.name + ' — forma ' + regional.formLabel">
-                          <img [src]="regional.pokemon.sprite" [alt]="regional.name + ', forma ' + regional.formLabel" loading="lazy" />
-                          <span class="evolution-info">
-                            <strong>{{ regional.name }}</strong>
-                            <small class="regional-form-badge">{{ regional.formLabel }}</small>
-                          </span>
-                          @if (regional.isCurrent) { <span class="current-dot" aria-hidden="true"></span> }
-                        </button>
-                      }
-                    </div>
-                  </div>
-                }
                 @if (node.megaForms.length) {
                   <div class="mega-evolutions">
                     <p>Mega Ewolucje</p>
@@ -832,6 +828,9 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         margin: 4px 0 8px;
         font-size: 28px;
       }
+      .regional-form-switcher { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 4px; border: 1px solid rgba(141,191,255,.18); border-radius: 14px; background: rgba(33,58,88,.55); }
+      .regional-form-switcher button { padding: 7px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #aab8cb; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+      .regional-form-switcher button.active { border-color: rgba(141,191,255,.38); background: #315b85; color: #fff; }
       .detail-section {
         border: 1px solid rgba(170, 184, 203, 0.08);
         border-radius: 18px;
@@ -960,6 +959,9 @@ export class SerebiiTable {
   search = signal('');
   selectedType = signal('All');
   selectedPokemon = signal<PokemonEntry | null>(null);
+  showShiny = signal(false);
+  regionalFormOptions = signal<RegionalFormOption[]>([]);
+  selectedRegionalForm = signal('');
   selectedMoveEraId = signal('');
   moveEras = signal<{ id: string; label: string; moves: MoveDisplayEntry[] }[]>([]);
   moves = signal<MoveDisplayEntry[]>([]);
@@ -974,6 +976,7 @@ export class SerebiiTable {
   private moveRequest = 0;
   private moveDetailsRequest = 0;
   private evolutionRequest = 0;
+  private regionalFormRequest = 0;
   private readonly versionGroups: Record<string, string> = {
     'red-blue': 'red-blue', yellow: 'yellow', frlg: 'firered-leafgreen', 'lets-go': 'lets-go-pikachu-lets-go-eevee',
     'gold-silver': 'gold-silver', crystal: 'crystal', hgss: 'heartgold-soulsilver', 'ruby-sapphire': 'ruby-sapphire', emerald: 'emerald',
@@ -1002,6 +1005,15 @@ export class SerebiiTable {
       if (!pokemon) return;
       if (this.requiresGameChoice()) void this.loadMoveEras(pokemon);
       else void this.loadMoves(pokemon, this.game().id);
+    });
+    effect(() => {
+      const pokemon = this.selectedPokemon();
+      this.showShiny.set(false);
+      if (pokemon) void this.loadRegionalFormOptions(pokemon);
+      else {
+        this.regionalFormOptions.set([]);
+        this.selectedRegionalForm.set('');
+      }
     });
     effect(() => {
       const pokemon = this.selectedPokemon();
@@ -1155,7 +1167,15 @@ export class SerebiiTable {
       const species = await loadSpeciesChain(current.species.url);
       const root = await loadEvolutionChain(species.chainUrl);
       if (request !== this.evolutionRequest) return;
-      const rootForm = root.species.name === current.species.name ? current.name : root.species.name;
+      const pathForm = this.regionalFormOnPathTo(root, current.species.name);
+      const region = this.regionalRegion(current.name) ?? this.regionalRegion(pathForm ?? '');
+      const rootSpecies = await loadSpeciesChain(root.species.url);
+      const regionalRootForm = region
+        ? rootSpecies.varieties.find(({ name }) => name === `${root.species.name}-${region}`)?.name
+        : undefined;
+      const rootForm = root.species.name === current.species.name
+        ? current.name
+        : regionalRootForm ?? root.species.name;
       if (this.requiresGameChoice()) {
         const debutGeneration = Math.max(species.generation, this.regionalFormGeneration(current.name) ?? 1);
         const eras = await this.buildEvolutionEras(root, rootForm, current, debutGeneration, request);
@@ -1196,9 +1216,12 @@ export class SerebiiTable {
       'scarlet-violet': 9, 'teal-mask': 9, 'indigo-disk': 9, 'legends-z-a': 9,
     };
     const snapshots: { group: string; generation: number; tree: EvolutionTreeNode; signature: string }[] = [];
+    const pathForm = this.regionalFormOnPathTo(root, current.species.name);
+    const regionalIdentity = this.regionalRegion(current.name) ? current.name : pathForm;
     for (const group of versionGroupSequence) {
       const generation = generationByGroup[group];
       if (!generation || generation < debutGeneration) continue;
+      if (regionalIdentity && !this.regionalFormAvailable(regionalIdentity, group, generation)) continue;
       const gameId = Object.entries(this.versionGroups).find(([, value]) => value === group)?.[0];
       if (!gameId) continue;
       const tree = await this.buildEvolutionTree(root, rootForm, '', current, group, gameId, generation, request);
@@ -1318,30 +1341,9 @@ export class SerebiiTable {
       condition,
       isCurrent: data.name === current.name,
       children: [],
-      regionalForms: [],
       megaForms: [],
       gigantamaxForms: [],
     };
-
-    const regionalCandidates = speciesInfo.varieties.filter(({ name }) =>
-      name !== data.name && this.regionalFormAvailable(name, versionGroup, generation),
-    );
-    const regionalForms: (EvolutionCard | null)[] = await Promise.all(regionalCandidates.map(async ({ name }) => {
-      try {
-        const regional = await loadEvolutionPokemon(name);
-        return {
-          pokemon: this.evolutionEntry(regional),
-          name: this.evolutionDisplayName(regional),
-          formLabel: this.regionalFormLabel(name),
-          condition: '',
-          isCurrent: regional.name === current.name,
-        } satisfies EvolutionCard;
-      } catch {
-        return null;
-      }
-    }));
-    if (request !== this.evolutionRequest) return node;
-    node.regionalForms = regionalForms.filter((form): form is EvolutionCard => form !== null);
 
     if (this.megaEvolutionsAvailable(gameId)) {
       const formNames = await loadMegaFormNames();
@@ -1400,6 +1402,11 @@ export class SerebiiTable {
       const choices = new Map<string, { form: string; condition: string }>();
       for (const detail of details) {
         if (detail.required_pokemon_form && detail.required_pokemon_form.name !== data.name) continue;
+        const sourceRegion = this.regionalRegion(data.name);
+        const targetRegion = detail.evolved_pokemon_form
+          ? this.regionalRegion(detail.evolved_pokemon_form.name)
+          : undefined;
+        if (sourceRegion && targetRegion && sourceRegion !== targetRegion) continue;
         let form = detail.evolved_pokemon_form?.name ?? child.species.name;
         const regionalRegion = this.regionalRegion(data.name);
         const matchingRegionalForm = regionalRegion
@@ -1432,6 +1439,30 @@ export class SerebiiTable {
     return [...unversioned, ...earlier.filter((detail) => versionGroupSequence.indexOf(detail.version_group?.name ?? '') === latestIndex)];
   }
 
+  private regionalFormOnPathTo(
+    link: EvolutionChainLink,
+    targetSpecies: string,
+    inheritedForm = '',
+  ): string | undefined {
+    const findPaths = (node: EvolutionChainLink, form: string): string[] => {
+      if (node.species.name === targetSpecies) return [form];
+      return node.evolves_to.flatMap((child) => {
+        const details = child.evolution_details.length ? child.evolution_details : [{} as EvolutionDetail];
+        return details.flatMap((detail) => {
+          const regionalForm = [
+            detail.required_pokemon_form?.name,
+            detail.evolved_pokemon_form?.name,
+          ].find((name): name is string => !!name && !!this.regionalRegion(name));
+          return findPaths(child, regionalForm ?? form);
+        });
+      });
+    };
+    const paths = findPaths(link, inheritedForm);
+    // Keep a regular evolution path regular when the chain also has regional branches.
+    if (!paths.length || paths.includes('')) return undefined;
+    return paths[0];
+  }
+
   private megaEvolutionsAvailable(gameId: string): boolean {
     if (gameId === 'mega-evolution') return true;
     return ['x-y', 'omega-ruby-alpha-sapphire', 'sun-moon', 'ultra-sun-ultra-moon', 'lets-go-pikachu-lets-go-eevee', 'legends-z-a']
@@ -1458,12 +1489,6 @@ export class SerebiiTable {
   private regionalFormGeneration(name: string): number | undefined {
     const region = this.regionalRegion(name);
     return ({ alola: 7, galar: 8, hisui: 8, paldea: 9 } as Record<string, number>)[region ?? ''];
-  }
-
-  private regionalFormLabel(name: string): string {
-    const labels: Record<string, string> = { alola: 'Alola', galar: 'Galar', hisui: 'Hisui', paldea: 'Paldea' };
-    const region = this.regionalRegion(name);
-    return region ? labels[region] : 'Regionalna';
   }
 
   private evolutionCondition(detail: EvolutionDetail, includeRequiredForm: boolean): string {
@@ -1537,8 +1562,58 @@ export class SerebiiTable {
   }
 
   openEvolution(evolution: EvolutionCard): void {
-    this.selectedPokemon.set(evolution.pokemon);
-    this.pokemonOpened.emit(evolution.pokemon);
+    const isRegionalForm = ['Alola', 'Galar', 'Hisui', 'Paldea'].includes(evolution.formLabel);
+    const pokemon = isRegionalForm
+      ? { ...evolution.pokemon, name: `${evolution.name} (${evolution.formLabel})` }
+      : evolution.pokemon;
+    this.selectedPokemon.set(pokemon);
+    this.pokemonOpened.emit(pokemon);
+  }
+
+  private async loadRegionalFormOptions(pokemon: PokemonEntry): Promise<void> {
+    const request = ++this.regionalFormRequest;
+    this.regionalFormOptions.set([]);
+    this.selectedRegionalForm.set('');
+    try {
+      const current = await loadEvolutionPokemon(this.pokemonId(pokemon));
+      const species = await loadSpeciesChain(current.species.url);
+      const regionalNames = species.varieties
+        .map(({ name }) => name)
+        .filter((name) => this.regionalRegion(name));
+      if (request !== this.regionalFormRequest || !regionalNames.length) return;
+
+      const names = [...new Set([current.species.name, ...regionalNames])];
+      const regionLabels: Record<string, string> = {
+        alola: 'Alola', galar: 'Galar', hisui: 'Hisui', paldea: 'Paldea',
+      };
+      this.regionalFormOptions.set(names.map((name) => {
+        const region = this.regionalRegion(name);
+        return { name, label: region ? `Forma ${regionLabels[region]}` : 'Zwykła forma' };
+      }));
+      this.selectedRegionalForm.set(
+        this.regionalRegion(current.name) ? current.name : current.species.name,
+      );
+    } catch {
+      if (request === this.regionalFormRequest) this.regionalFormOptions.set([]);
+    }
+  }
+
+  async selectRegionalForm(name: string): Promise<void> {
+    const request = ++this.regionalFormRequest;
+    try {
+      const data = await loadEvolutionPokemon(name);
+      if (request !== this.regionalFormRequest) return;
+      const pokemon = this.evolutionEntry(data);
+      const region = this.regionalRegion(name);
+      if (region) {
+        const label = region[0].toUpperCase() + region.slice(1);
+        pokemon.name = `${pokemon.name} (${label})`;
+      }
+      this.selectedPokemon.set(pokemon);
+      this.pokemonOpened.emit(pokemon);
+    } catch {
+      // Leave the current details open when the selected form cannot be loaded.
+    }
   }
 
   private formatMoveName(name: string): string {
@@ -1551,6 +1626,15 @@ export class SerebiiTable {
 
   pokemonId(pokemon: PokemonEntry): string {
     return pokemon.sprite.match(/\/pokemon\/(\d+)(?:\.png)?(?:[?#].*)?$/)?.[1] ?? pokemon.dex;
+  }
+
+  detailSprite(pokemon: PokemonEntry): string {
+    if (!this.showShiny()) return pokemon.sprite;
+    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${this.pokemonId(pokemon)}.png`;
+  }
+
+  onDetailSpriteError(): void {
+    if (this.showShiny()) this.showShiny.set(false);
   }
 
   evStatLabel(stat: string): string {
@@ -1569,13 +1653,13 @@ export class SerebiiTable {
   filteredPokemon(): PokemonEntry[] {
     const query = this.search().trim().toLowerCase();
     const type = this.selectedType();
-    const seenDexNumbers = new Set<string>();
+    const seenPokemon = new Set<string>();
     return this.pokemonList().filter((pokemon) => {
       const matchesSearch =
         !query || pokemon.name.toLowerCase().includes(query) || pokemon.dex.includes(query);
       const matchesType = type === 'All' || pokemon.types.includes(type);
-      if (!matchesSearch || !matchesType || seenDexNumbers.has(pokemon.dex)) return false;
-      seenDexNumbers.add(pokemon.dex);
+      if (!matchesSearch || !matchesType || seenPokemon.has(pokemon.sprite)) return false;
+      seenPokemon.add(pokemon.sprite);
       return true;
     });
   }
