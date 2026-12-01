@@ -1,0 +1,104 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand-mark">
+      <span class="pokeball"><span></span></span>
+      <div><strong>Pokédex</strong><small>Trainer Panel</small></div>
+    </div>
+    <nav class="side-nav" aria-label="Główna nawigacja">
+      <button class="nav-item" type="button" [class.active]="activeSection() === 'home'" [attr.aria-current]="activeSection() === 'home' ? 'page' : null" (click)="selectHome()">
+        <span class="nav-icon">⌂</span><span>Start</span>
+      </button>
+      <button class="nav-item" type="button" [class.active]="activeSection() === 'pokemon'" [attr.aria-current]="activeSection() === 'pokemon' ? 'page' : null" (click)="selectAllPokemon()">
+        <span class="nav-icon">◫</span><span>Pokémony</span>
+      </button>
+      <button class="nav-item" type="button" [class.active]="activeSection() === 'favorites'" [attr.aria-current]="activeSection() === 'favorites' ? 'page' : null" (click)="selectFavorites()">
+        <span class="nav-icon">♡</span><span>Ulubione</span>
+      </button>
+      <button class="nav-item" type="button" [class.active]="activeSection() === 'history'" [attr.aria-current]="activeSection() === 'history' ? 'page' : null" (click)="showRecentPokemon()" aria-label="Historia">
+        <span class="nav-icon">◷</span><span>Historia</span>
+      </button>
+    </nav>
+  </aside>
+
+  <main class="app-main">
+    @if (!selectedGame()) {
+      <header class="dashboard-header">
+        <div>
+          <p class="eyebrow">Trainer dashboard</p>
+          <h1>Twój Pokédex</h1>
+        </div>
+      </header>
+
+      <section class="recent-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Szybki wybór</p>
+            <h2>Ostatnio przeglądane</h2>
+          </div>
+          <button class="text-button" type="button" (click)="showRecentPokemon()">Zobacz wszystkie →</button>
+        </div>
+        <div class="recent-grid">
+          @for (pokemon of recentPokemon().slice(0, 4); track pokemon.sprite) {
+            <button class="recent-card" type="button" (click)="openRecentPokemon(pokemon)" [attr.aria-label]="'Otwórz szczegóły: ' + pokemon.name">
+              <img [src]="pokemon.sprite" [alt]="pokemon.name" loading="lazy" decoding="async" />
+              <div>
+                <strong>{{ pokemon.name }}</strong><small>{{ pokemon.dex }}</small>
+              </div>
+            </button>
+          } @empty {
+            <p class="recent-empty">Otwórz szczegóły Pokémona, a pojawi się tutaj.</p>
+          }
+        </div>
+      </section>
+
+      <section class="region-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Wybierz edycję</p>
+            <h2>Regional Pokédex</h2>
+          </div>
+        </div>
+        <app-region-selector [regions]="regions" (gameSelected)="selectGame($event)" />
+      </section>
+      @if (homeSelectedPokemon(); as pokemon) {
+        <app-serebii-table
+          [game]="{ id: 'recent-detail', label: 'Pokémon', gradient: '#192d46', hasAbilities: true }"
+          [pokemonList]="[pokemon]"
+          [favoriteIds]="favoriteIds()"
+          [initialPokemon]="pokemon"
+          [detailsOnly]="true"
+          (favoriteToggled)="toggleFavorite($event)"
+          (pokemonOpened)="recordRecentlyViewed($event)"
+          (backToRegions)="homeSelectedPokemon.set(null)"
+        />
+      }
+    } @else if (loading() && !pokemonList().length) {
+      <main class="loading-page">
+        <div class="loader"></div>
+        <p>Wczytywanie {{ selectedGame()?.label }} Pokédex</p>
+      </main>
+    } @else {
+      @if (loading()) {
+        <p class="loading-progress" role="status">Wczytywanie listy Pokémonów…</p>
+      }
+      <app-serebii-table
+        [game]="selectedGame()!"
+        [pokemonList]="visiblePokemon()"
+        [favoriteIds]="favoriteIds()"
+        [initialPokemon]="initialPokemon()"
+        (favoriteToggled)="toggleFavorite($event)"
+        (pokemonOpened)="recordRecentlyViewed($event)"
+        (backToRegions)="backToRegions()"
+      />
+    }
+  </main>
+
+  <nav class="bottom-nav" aria-label="Nawigacja mobilna">
+    <button type="button" [class.active]="activeSection() === 'home'" [attr.aria-current]="activeSection() === 'home' ? 'page' : null" (click)="selectHome()"><span>⌂</span><small>Start</small></button>
+    <button type="button" [class.active]="activeSection() === 'pokemon'" [attr.aria-current]="activeSection() === 'pokemon' ? 'page' : null" (click)="selectAllPokemon()">
+      <span>◫</span><small>Pokémony</small>
+    </button>
+    <button type="button" [class.active]="activeSection() === 'favorites'" [attr.aria-current]="activeSection() === 'favorites' ? 'page' : null" (click)="selectFavorites()"><span>♡</span><small>Ulubione</small></button>
+    <button type="button" [class.active]="activeSection() === 'history'" [attr.aria-current]="activeSection() === 'history' ? 'page' : null" (click)="showRecentPokemon()"><span>◷</span><small>Historia</small></button>
+  </nav>
+</div>

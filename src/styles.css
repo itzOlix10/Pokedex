@@ -1,0 +1,85 @@
+/* You can add global styles to this file, and also import other style files */
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #0d1525;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  overflow-x: hidden;
+}
+ .recent-card {
+  color: #edf4fc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+.recent-card:hover {
+  border-color: rgba(141, 191, 255, 0.45);
+  background: #203a58;
+  transform: translateY(-2px);
+}
+.recent-card:focus-visible {
+  outline: 2px solid #8dbfff;
+  outline-offset: 2px;
+}
+.recent-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 18px;
+  color: #aab8cb;
+  border: 1px dashed rgba(170, 184, 203, 0.2);
+  border-radius: 16px;
+}
+.evolution-section .evolution-era-picker { display: grid; gap: 6px; margin-bottom: 10px; color: #aab8cb; font-size: 10px; }
+.evolution-section .evolution-era-picker select { width: 100%; padding: 8px 9px; border: 1px solid rgba(170,184,203,.2); border-radius: 10px; background: #213a58; color: #e8eef6; font: inherit; }
+.shared-era-section { border-color: rgba(141,191,255,.2); background: linear-gradient(115deg,rgba(46,80,119,.44),#192d46 72%); }
+.shared-era-section .evolution-era-picker { display: grid; gap: 7px; color: #9dc8ff; font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.shared-era-section .evolution-era-picker select { width: 100%; min-height: 42px; appearance: none; padding: 10px 38px 10px 12px; border: 1px solid rgba(141,191,255,.32); border-radius: 12px; outline: none; background-color: #213a58; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%239dc8ff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; color: #f0f5fc; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+.shared-era-section .evolution-era-picker select:hover { border-color: rgba(141,191,255,.62); background-color: #274364; }
+.shared-era-section .evolution-era-picker select:focus-visible { border-color: #8dbfff; box-shadow: 0 0 0 3px rgba(141,191,255,.18); }
+.shared-era-section .evolution-era-picker option { background: #192d46; color: #f0f5fc; }
+.evolution-section .evolution-game-label { margin: 0 0 8px; color: #aab8cb; font-size: 10px; }
+.evolution-section .evolution-tree { display: grid; gap: 8px; }
+.evolution-section .evolution-tree-node { min-width: 0; }
+.evolution-section .evolution-card { width: 100%; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px; border: 1px solid rgba(170,184,203,.12); border-radius: 12px; background: #213a58; color: #e8eef6; text-align: left; cursor: pointer; }
+.evolution-section .evolution-card:hover { border-color: rgba(141,191,255,.45); background: #274364; }
+.evolution-section .evolution-card.is-current, .evolution-section .evolution-tree-node.is-current > .evolution-card { border-color: #8dbfff; background: linear-gradient(110deg,rgba(74,132,203,.3),#213a58 70%); box-shadow: 0 0 0 1px rgba(141,191,255,.16); }
+.evolution-section .evolution-card img { width: 42px; height: 42px; object-fit: contain; flex: 0 0 42px; }
+.evolution-section .evolution-info { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.evolution-section .evolution-info strong { overflow-wrap: anywhere; font-size: 11px; }
+.evolution-section .evolution-info small { color: #aab8cb; font-size: 9px; line-height: 1.25; }
+.evolution-section .evolution-info .evolution-form { width: fit-content; padding: 2px 5px; border-radius: 999px; background: rgba(141,191,255,.14); color: #9dc8ff; text-transform: uppercase; }
+.evolution-section .current-form-label { color: #8ed6b7 !important; }
+.evolution-section .current-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #8ed6b7; box-shadow: 0 0 10px rgba(142,214,183,.6); }
+.evolution-section .evolution-children { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 10px; margin: 7px 0 0 14px; padding-left: 12px; border-left: 1px solid rgba(141,191,255,.25); }
+.evolution-section .evolution-branch { min-width: 0; }
+.evolution-section .regional-forms { margin: 7px 0 0 14px; padding: 7px; border: 1px dashed rgba(116,214,189,.35); border-radius: 12px; background: rgba(57,137,118,.07); }
+.evolution-section .regional-forms > p { margin: 0 0 6px; color: #8ed6b7; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.evolution-section .regional-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 6px; }
+.evolution-section .regional-form-card { border-color: rgba(116,214,189,.2); background: rgba(31,67,69,.65); }
+.evolution-section .regional-form-card:hover, .evolution-section .regional-form-card.is-current { border-color: #8ed6b7; background: rgba(47,104,91,.38); }
+.evolution-section .regional-form-badge { width: fit-content; padding: 2px 6px; border-radius: 999px; background: rgba(116,214,189,.14); color: #8ed6b7 !important; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.evolution-section .mega-evolutions { margin: 7px 0 0 14px; padding: 7px; border: 1px dashed rgba(190,145,255,.42); border-radius: 12px; background: rgba(125,77,170,.08); }
+.evolution-section .mega-evolutions > p { margin: 0 0 6px; color: #d3b3ff; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.evolution-section .mega-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 6px; }
+.evolution-section .mega-card { border-color: rgba(190,145,255,.22); background: rgba(37,34,65,.82); }
+.evolution-section .mega-card:hover, .evolution-section .mega-card.is-current { border-color: #c49aff; background: rgba(80,54,117,.5); }
+.evolution-section .mega-badge { width: fit-content; padding: 2px 5px; border-radius: 999px; background: rgba(190,145,255,.18); color: #d3b3ff !important; font-weight: 800; letter-spacing: .05em; }
+.evolution-section .gigantamax-evolutions { border-color: rgba(255,132,132,.42); background: rgba(150,53,70,.09); }
+.evolution-section .gigantamax-evolutions > p { color: #ffaaaa; }
+.evolution-section .gigantamax-card { border-color: rgba(255,132,132,.24); background: rgba(67,39,58,.8); }
+.evolution-section .gigantamax-card:hover, .evolution-section .gigantamax-card.is-current { border-color: #ff9a9a; background: rgba(112,53,68,.48); }
+.evolution-section .gigantamax-badge { width: fit-content; padding: 2px 5px; border-radius: 999px; background: rgba(255,132,132,.16); color: #ffaaaa !important; font-weight: 800; letter-spacing: .05em; }
+.evolution-section .evolution-empty { margin: 8px 0 0; color: #aab8cb; font-size: 10px; }
+@media (max-width: 420px) { .evolution-section .evolution-children { grid-template-columns: 1fr; } }
