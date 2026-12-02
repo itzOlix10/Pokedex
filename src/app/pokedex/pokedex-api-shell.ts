@@ -42,11 +42,13 @@ export class PokedexShell {
   readonly favoritesOnly = signal(false);
   readonly activeSection = signal<'home' | 'pokemon' | 'favorites' | 'history'>('home');
   private requestId = 0;
+  private readonly pokemonIdCache = new Map<string, string>();
+  private readonly favoriteIdSet = computed(() => new Set(this.favoriteIds()));
 
   readonly visiblePokemon = computed(() => {
     const list = this.pokemonList();
     return this.favoritesOnly()
-      ? list.filter((pokemon) => this.favoriteIds().includes(this.pokemonId(pokemon)))
+      ? list.filter((pokemon) => this.favoriteIdSet().has(this.pokemonId(pokemon)))
       : list;
   });
 
@@ -62,7 +64,11 @@ export class PokedexShell {
   }
 
   private pokemonId(pokemon: PokemonEntry): string {
-    return pokemon.sprite.match(/\/pokemon\/(\d+)(?:\.png)?(?:[?#].*)?$/)?.[1] ?? pokemon.dex;
+    const cached = this.pokemonIdCache.get(pokemon.sprite);
+    if (cached) return cached;
+    const id = pokemon.sprite.match(/\/pokemon\/(\d+)(?:\.png)?(?:[?#].*)?$/)?.[1] ?? pokemon.dex;
+    this.pokemonIdCache.set(pokemon.sprite, id);
+    return id;
   }
 
   recordRecentlyViewed(pokemon: PokemonEntry): void {

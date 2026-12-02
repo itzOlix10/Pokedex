@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { GameOption, PokemonEntry } from './pokedex.model';
 import { TypeBadge } from './type-badge';
 
@@ -265,17 +265,18 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
 
       <section class="pokemon-grid" aria-label="Lista Pokémonów">
         @for (pokemon of filteredPokemon(); track pokemon.sprite) {
+          @let favorite = isFavorite(pokemon);
           <article class="pokemon-card" (click)="openDetails(pokemon)">
             <div class="card-top">
               <span class="dex-number">{{ pokemon.dex }}</span><button
                 type="button"
                 class="favorite-button"
-                [attr.aria-label]="isFavorite(pokemon) ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'"
-                [attr.aria-pressed]="isFavorite(pokemon)"
-                [class.is-favorite]="isFavorite(pokemon)"
+                [attr.aria-label]="favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'"
+                [attr.aria-pressed]="favorite"
+                [class.is-favorite]="favorite"
                 (click)="$event.stopPropagation(); favoriteToggled.emit(pokemonId(pokemon))"
               >
-                {{ isFavorite(pokemon) ? '♥' : '♡' }}
+                {{ favorite ? '♥' : '♡' }}
               </button>
             </div>
             <div class="pokemon-art">
@@ -335,17 +336,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
               (error)="onDetailSpriteError()"
             />
             <button type="button" class="shiny-toggle" [class.active]="showShiny()" [attr.aria-label]="showShiny() ? 'Pokaż zwykłego Pokémona' : 'Pokaż shiny Pokémona'" [attr.aria-pressed]="showShiny()" [title]="showShiny() ? 'Pokaż zwykłą wersję' : 'Pokaż wersję shiny'" (click)="showShiny.update((value) => !value)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L2.9 9.4l6.3-.9L12 2.8Z" /></svg>
+              <span aria-hidden="true">✨</span>
             </button>
-          </div>
-          <div class="detail-title">
-            <p>Pokémon</p>
-            <h2>{{ pokemon.name }}</h2>
-            <div class="type-row">
-              @for (type of pokemon.types; track type) {
-                <app-type-badge [type]="type" />
-              }
-            </div>
             @if (regionalFormOptions().length > 1) {
               <div class="regional-form-switcher" role="group" aria-label="Wybierz formę Pokémona">
                 @for (form of regionalFormOptions(); track form.name) {
@@ -355,6 +347,15 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                 }
               </div>
             }
+          </div>
+          <div class="detail-title">
+            <p>Pokémon</p>
+            <h2>{{ pokemon.name }}</h2>
+            <div class="type-row">
+              @for (type of pokemon.types; track type) {
+                <app-type-badge [type]="type" />
+              }
+            </div>
           </div>
           <section class="detail-section">
             <h3>Umiejętności</h3>
@@ -371,11 +372,11 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                 <select [value]="sharedEraValue()" (change)="selectSharedEra($any($event.target).value)">
                   @if (evolutionEras().length) {
                     @for (era of evolutionEras(); track era.id) {
-                      <option [value]="era.id">{{ era.label }}</option>
+                      <option [value]="era.id" [selected]="sharedEraValue() === era.id">{{ era.label }}</option>
                     }
                   } @else {
                     @for (era of moveEras(); track era.id) {
-                      <option [value]="'move:' + era.id">{{ era.label }}</option>
+                      <option [value]="'move:' + era.id" [selected]="sharedEraValue() === 'move:' + era.id">{{ era.label }}</option>
                     }
                   }
                 </select>
@@ -828,8 +829,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         margin: 4px 0 8px;
         font-size: 28px;
       }
-      .regional-form-switcher { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 4px; border: 1px solid rgba(141,191,255,.18); border-radius: 14px; background: rgba(33,58,88,.55); }
-      .regional-form-switcher button { padding: 7px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #aab8cb; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+      .regional-form-switcher { position: absolute; left: 14px; bottom: 14px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid rgba(141,191,255,.16); border-radius: 11px; background: rgba(25,45,70,.9); }
+      .regional-form-switcher button { padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #aab8cb; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
       .regional-form-switcher button.active { border-color: rgba(141,191,255,.38); background: #315b85; color: #fff; }
       .detail-section {
         border: 1px solid rgba(170, 184, 203, 0.08);
@@ -958,6 +959,20 @@ export class SerebiiTable {
   backToRegions = output<void>();
   search = signal('');
   selectedType = signal('All');
+  favoriteIdSet = computed(() => new Set(this.favoriteIds()));
+  availableTypes = computed(() => [...new Set(this.pokemonList().flatMap((pokemon) => pokemon.types))].sort());
+  filteredPokemon = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const type = this.selectedType();
+    const seenPokemon = new Set<string>();
+    return this.pokemonList().filter((pokemon) => {
+      const matchesSearch = !query || pokemon.name.toLowerCase().includes(query) || pokemon.dex.includes(query);
+      const matchesType = type === 'All' || pokemon.types.includes(type);
+      if (!matchesSearch || !matchesType || seenPokemon.has(pokemon.sprite)) return false;
+      seenPokemon.add(pokemon.sprite);
+      return true;
+    });
+  });
   selectedPokemon = signal<PokemonEntry | null>(null);
   showShiny = signal(false);
   regionalFormOptions = signal<RegionalFormOption[]>([]);
@@ -977,6 +992,8 @@ export class SerebiiTable {
   private moveDetailsRequest = 0;
   private evolutionRequest = 0;
   private regionalFormRequest = 0;
+  private preservedEraValue = '';
+  private readonly pokemonIdCache = new Map<string, string>();
   private readonly versionGroups: Record<string, string> = {
     'red-blue': 'red-blue', yellow: 'yellow', frlg: 'firered-leafgreen', 'lets-go': 'lets-go-pikachu-lets-go-eevee',
     'gold-silver': 'gold-silver', crystal: 'crystal', hgss: 'heartgold-soulsilver', 'ruby-sapphire': 'ruby-sapphire', emerald: 'emerald',
@@ -996,6 +1013,7 @@ export class SerebiiTable {
     effect(() => {
       const pokemon = this.initialPokemon();
       if (pokemon) {
+        this.preservedEraValue = '';
         this.selectedPokemon.set(pokemon);
         this.selectedMoveEraId.set('');
       }
@@ -1156,10 +1174,10 @@ export class SerebiiTable {
 
   private async loadEvolution(pokemon: PokemonEntry, gameId: string): Promise<void> {
     const request = ++this.evolutionRequest;
+    const preferredEraValue = this.preservedEraValue;
     this.evolutionRoot.set(null);
     this.evolutionEras.set([]);
     this.selectedEvolutionEraId.set('');
-    this.sharedEraValue.set('');
     this.evolutionLoading.set(true);
     this.evolutionError.set(false);
     try {
@@ -1182,8 +1200,9 @@ export class SerebiiTable {
         if (request !== this.evolutionRequest) return;
         this.evolutionEras.set(eras);
         if (eras.length) {
-          this.sharedEraValue.set(eras[0].id);
-          this.selectSharedEra(eras[0].id);
+          const era = this.preferredEvolutionEra(eras, preferredEraValue) ?? eras[0];
+          this.sharedEraValue.set(era.id);
+          this.selectSharedEra(era.id);
         }
       } else {
         const versionGroup = this.versionGroups[gameId];
@@ -1215,19 +1234,20 @@ export class SerebiiTable {
       'sword-shield': 8, 'brilliant-diamond-shining-pearl': 8, 'legends-arceus': 8,
       'scarlet-violet': 9, 'teal-mask': 9, 'indigo-disk': 9, 'legends-z-a': 9,
     };
-    const snapshots: { group: string; generation: number; tree: EvolutionTreeNode; signature: string }[] = [];
     const pathForm = this.regionalFormOnPathTo(root, current.species.name);
     const regionalIdentity = this.regionalRegion(current.name) ? current.name : pathForm;
-    for (const group of versionGroupSequence) {
+    const eligibleGroups = versionGroupSequence.flatMap((group) => {
       const generation = generationByGroup[group];
-      if (!generation || generation < debutGeneration) continue;
-      if (regionalIdentity && !this.regionalFormAvailable(regionalIdentity, group, generation)) continue;
-      const gameId = Object.entries(this.versionGroups).find(([, value]) => value === group)?.[0];
-      if (!gameId) continue;
+      const gameId = this.versionGroupIdFor(group);
+      if (!gameId || !generation || generation < debutGeneration) return [];
+      if (regionalIdentity && !this.regionalFormAvailable(regionalIdentity, group, generation)) return [];
+      return [{ group, generation, gameId }];
+    });
+    const snapshots = await Promise.all(eligibleGroups.map(async ({ group, generation, gameId }) => {
       const tree = await this.buildEvolutionTree(root, rootForm, '', current, group, gameId, generation, request);
-      if (request !== this.evolutionRequest) return [];
-      snapshots.push({ group, generation, tree, signature: JSON.stringify(tree) });
-    }
+      return { group, generation, tree, signature: JSON.stringify(tree) };
+    }));
+    if (request !== this.evolutionRequest) return [];
     const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
     const distinctPerGeneration = new Map<number, Set<string>>();
     for (const snapshot of snapshots) {
@@ -1257,6 +1277,40 @@ export class SerebiiTable {
     });
   }
 
+  private preferredEvolutionEra(eras: EvolutionEra[], preferred: string): EvolutionEra | undefined {
+    if (!eras.length) return undefined;
+    if (!preferred) return eras[0];
+    const exact = eras.find((era) => era.id === preferred);
+    if (exact) return exact;
+    const range = this.eraGenerationRange(preferred);
+    if (!range) return eras[0];
+    const [preferredStart, preferredEnd] = range;
+    const scored = eras.map((era) => {
+      const [start, end] = this.eraGenerationRange(era.id) ?? [1, 1];
+      return {
+        era,
+        overlap: Math.min(end, preferredEnd) - Math.max(start, preferredStart) + 1,
+        distance: Math.abs(start - preferredStart),
+      };
+    });
+    const overlapping = scored
+      .filter((item) => item.overlap > 0)
+      .sort((a, b) => b.overlap - a.overlap || a.distance - b.distance);
+    return (overlapping[0] ?? scored.sort((a, b) => a.distance - b.distance)[0])?.era;
+  }
+
+  private eraGenerationRange(value: string): [number, number] | undefined {
+    if (value.startsWith('move:')) {
+      const [start, end] = value.slice('move:'.length).split(':').map(Number);
+      return Number.isFinite(start) && Number.isFinite(end) ? [start, end] : undefined;
+    }
+    const [startGroup, endGroup] = value.split(':');
+    const start = this.generationForVersionGroup(startGroup);
+    const end = this.generationForVersionGroup(endGroup ?? startGroup);
+    if (start == null) return undefined;
+    return [start, end ?? start];
+  }
+
   selectSharedEra(value: string): void {
     this.sharedEraValue.set(value);
     if (value.startsWith('move:')) {
@@ -1279,6 +1333,10 @@ export class SerebiiTable {
       return generation >= start && generation <= end;
     });
     if (matching && matching.id !== this.selectedMoveEraId()) this.selectedMoveEraId.set(matching.id);
+  }
+
+  private versionGroupIdFor(group: string): string | undefined {
+    return Object.entries(this.versionGroups).find(([, value]) => value === group)?.[0];
   }
 
   private versionGroupLabel(group: string): string {
@@ -1562,6 +1620,7 @@ export class SerebiiTable {
   }
 
   openEvolution(evolution: EvolutionCard): void {
+    this.preservedEraValue = this.sharedEraValue();
     const isRegionalForm = ['Alola', 'Galar', 'Hisui', 'Paldea'].includes(evolution.formLabel);
     const pokemon = isRegionalForm
       ? { ...evolution.pokemon, name: `${evolution.name} (${evolution.formLabel})` }
@@ -1588,7 +1647,7 @@ export class SerebiiTable {
       };
       this.regionalFormOptions.set(names.map((name) => {
         const region = this.regionalRegion(name);
-        return { name, label: region ? `Forma ${regionLabels[region]}` : 'Zwykła forma' };
+        return { name, label: region ? regionLabels[region] : 'Zwykła' };
       }));
       this.selectedRegionalForm.set(
         this.regionalRegion(current.name) ? current.name : current.species.name,
@@ -1599,6 +1658,7 @@ export class SerebiiTable {
   }
 
   async selectRegionalForm(name: string): Promise<void> {
+    this.preservedEraValue = this.sharedEraValue();
     const request = ++this.regionalFormRequest;
     try {
       const data = await loadEvolutionPokemon(name);
@@ -1621,11 +1681,15 @@ export class SerebiiTable {
   }
 
   isFavorite(pokemon: PokemonEntry): boolean {
-    return this.favoriteIds().includes(this.pokemonId(pokemon));
+    return this.favoriteIdSet().has(this.pokemonId(pokemon));
   }
 
   pokemonId(pokemon: PokemonEntry): string {
-    return pokemon.sprite.match(/\/pokemon\/(\d+)(?:\.png)?(?:[?#].*)?$/)?.[1] ?? pokemon.dex;
+    const cached = this.pokemonIdCache.get(pokemon.sprite);
+    if (cached) return cached;
+    const id = pokemon.sprite.match(/\/pokemon\/(\d+)(?:\.png)?(?:[?#].*)?$/)?.[1] ?? pokemon.dex;
+    this.pokemonIdCache.set(pokemon.sprite, id);
+    return id;
   }
 
   detailSprite(pokemon: PokemonEntry): string {
@@ -1646,29 +1710,13 @@ export class SerebiiTable {
     return labels[stat] ?? stat;
   }
 
-  availableTypes(): string[] {
-    return [...new Set(this.pokemonList().flatMap((pokemon) => pokemon.types))].sort();
-  }
-
-  filteredPokemon(): PokemonEntry[] {
-    const query = this.search().trim().toLowerCase();
-    const type = this.selectedType();
-    const seenPokemon = new Set<string>();
-    return this.pokemonList().filter((pokemon) => {
-      const matchesSearch =
-        !query || pokemon.name.toLowerCase().includes(query) || pokemon.dex.includes(query);
-      const matchesType = type === 'All' || pokemon.types.includes(type);
-      if (!matchesSearch || !matchesType || seenPokemon.has(pokemon.sprite)) return false;
-      seenPokemon.add(pokemon.sprite);
-      return true;
-    });
-  }
-
   openDetails(pokemon: PokemonEntry): void {
+    this.preservedEraValue = '';
     this.selectedPokemon.set(pokemon);
     this.pokemonOpened.emit(pokemon);
   }
   closeDetails(): void {
+    this.preservedEraValue = '';
     this.selectedPokemon.set(null);
   }
 }
