@@ -4,8 +4,8 @@ import { GameOption, PokemonEntry } from './pokedex.model';
 import { TypeBadge } from './type-badge';
 
 type MoveCategory = 'physical' | 'special' | 'status';
-interface MoveDetails { type: string; category: MoveCategory; }
-interface MoveDisplayEntry { name: string; level: number; url: string; type?: string; category?: MoveCategory; }
+interface MoveDetails { type: string; category: MoveCategory; power: number | null; }
+interface MoveDisplayEntry { name: string; level: number; url: string; type?: string; category?: MoveCategory; power?: number | null; }
 interface ApiResource { name: string; url: string; }
 interface EvolutionDetail {
   trigger?: ApiResource | null;
@@ -215,8 +215,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
   if (!details) {
     details = fetch(url).then(async (response) => {
       if (!response.ok) throw new Error('Move data unavailable');
-      const data: { type: { name: string }; damage_class: { name: MoveCategory } } = await response.json();
-      return { type: data.type.name, category: data.damage_class.name };
+      const data: { type: { name: string }; damage_class: { name: MoveCategory }; power: number | null } = await response.json();
+      return { type: data.type.name, category: data.damage_class.name, power: data.power };
     }).catch((error: unknown) => {
       moveDetailsCache.delete(url);
       throw error;
@@ -494,6 +494,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                       }
                     </span>
                     <span class="move-name">{{ move.name }}</span>
+                    <span class="move-power" [attr.aria-label]="'Siła: ' + (move.power ?? 'brak')" [attr.title]="'Siła ataku: ' + (move.power ?? 'brak')">{{ move.power ?? '—' }}</span>
                     <strong>{{ move.level ? 'Poz. ' + move.level : 'Od początku' }}</strong>
                   </div>
                 }
@@ -519,17 +520,28 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         display: flex;
         align-items: center;
         gap: 14px;
-        margin-bottom: 18px;
+        margin-bottom: 20px;
       }
       .back-button {
         width: 46px;
         height: 46px;
-        border: 1px solid rgba(170, 184, 203, 0.1);
-        border-radius: 15px;
-        background: #192d46;
+        border: 1px solid rgba(170, 184, 203, 0.12);
+        border-radius: 12px;
+        background: #171c24;
         color: #8dbfff;
         font-size: 22px;
         cursor: pointer;
+        transition:
+          border-color 0.16s ease,
+          color 0.16s ease;
+      }
+      .back-button:hover {
+        border-color: rgba(141, 191, 255, 0.45);
+        color: #edf4fc;
+      }
+      .back-button:focus-visible {
+        outline: 2px solid #8dbfff;
+        outline-offset: 2px;
       }
       .back-button span {
         display: block;
@@ -543,27 +555,10 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         letter-spacing: 1.2px;
       }
       .title-block h1 {
-        margin: 3px 0 0;
-        font-size: 30px;
-      }
-      .header-count {
-        margin-left: auto;
-        min-width: 110px;
-        height: 62px;
-        border: 1px solid rgba(170, 184, 203, 0.08);
-        border-radius: 18px;
-        background: #192d46;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-      }
-      .header-count strong {
-        font-size: 20px;
-      }
-      .header-count span {
-        color: #aab8cb;
-        font-size: 11px;
+        margin: 4px 0 0;
+        font-size: 34px;
+        line-height: 1.1;
+        letter-spacing: -0.9px;
       }
       .header-filter {
         margin-left: auto;
@@ -582,8 +577,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       .filter-box {
         height: 52px;
         border: 1px solid rgba(170, 184, 203, 0.08);
-        border-radius: 16px;
-        background: #192d46;
+        border-radius: 12px;
+        background: #171c24;
         display: flex;
         align-items: center;
       }
@@ -606,6 +601,11 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       .search-box input::placeholder {
         color: #7d8ca1;
       }
+      .search-box:focus-within,
+      .filter-box:focus-within {
+        border-color: rgba(141, 191, 255, 0.42);
+        box-shadow: 0 0 0 3px rgba(141, 191, 255, 0.1);
+      }
       .filter-box {
         padding: 0 12px;
         gap: 8px;
@@ -620,9 +620,16 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         border: 0;
         outline: 0;
         border-radius: 10px;
-        background: #213a58;
+        appearance: none;
+        background-color: #1c222b;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%238dbfff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 9px center;
         color: #edf4fc;
-        padding: 0 8px;
+        padding: 0 26px 0 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
       }
       .pokemon-grid {
         display: flex;
@@ -631,47 +638,61 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       }
       .pokemon-card {
         min-width: 0;
-        min-height: 72px;
-        border: 1px solid rgba(170, 184, 203, 0.08);
-        border-radius: 18px;
-        background: #192d46;
-        padding: 6px 10px;
+        min-height: 0;
+        border: 1px solid rgba(170, 184, 203, 0.07);
+        border-radius: 14px;
+        background: #171c24;
+        padding: 8px 14px;
         display: grid;
-        grid-template-columns: 54px 64px minmax(140px, 1fr) 150px minmax(360px, 430px);
+        grid-template-columns: 44px 62px minmax(150px, 210px) auto minmax(300px, 1fr);
         align-items: center;
+        gap: 0 10px;
         cursor: pointer;
         overflow: hidden;
         transition:
-          transform 0.18s ease,
-          border-color 0.18s ease,
-          background 0.18s ease;
+          border-color 0.16s ease,
+          background 0.16s ease;
       }
       .pokemon-card:hover {
-        transform: translateY(-4px);
-        border-color: rgba(141, 191, 255, 0.28);
-        background: #1b314b;
+        border-color: rgba(141, 191, 255, 0.32);
+        background: #1b212a;
       }
       .card-top {
         grid-column: 1;
-        height: 60px;
+        height: 62px;
         display: flex;
-        align-items: center;
-        justify-content: space-between;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 3px;
       }
       .dex-number {
-        color: #8dbfff;
+        color: #7fa6d6;
         font-size: 11px;
-        font-weight: 900;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        font-variant-numeric: tabular-nums;
       }
       .favorite-button {
-        width: 28px;
-        height: 28px;
-        border: 0;
-        border-radius: 9px;
-        background: #213a58;
-        color: #aab8cb;
+        width: 26px;
+        height: 26px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: #7d8794;
+        font-size: 13px;
+        line-height: 1;
         cursor: pointer;
-        margin-left: auto;
+        transition:
+          color 0.16s ease,
+          background 0.16s ease;
+      }
+      .favorite-button:hover {
+        color: #ff8b9d;
+      }
+      .favorite-button:focus-visible {
+        outline: 2px solid #8dbfff;
+        outline-offset: 2px;
       }
       .favorite-button.is-favorite {
         color: #ff7188;
@@ -690,24 +711,18 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         image-rendering: auto;
         position: relative;
         z-index: 2;
-        transition: transform 0.2s ease;
-      }
-      .pokemon-card:hover .pokemon-art img {
-        transform: scale(1.06);
       }
       .art-glow {
-        position: absolute;
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        background: #213a58;
+        display: none;
       }
       .pokemon-info {
         grid-column: 3;
       }
       .pokemon-info h3 {
-        margin: 0 0 6px;
-        font-size: 16px;
+        margin: 0 0 7px;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: -0.2px;
       }
       .type-row {
         display: flex;
@@ -715,17 +730,18 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         gap: 5px;
       }
       .ev-yield-inline { grid-column: 4; align-self: center; justify-self: start; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-      .ev-yield-value { width: fit-content; max-width: 100%; padding: 4px 7px; border: 1px solid rgba(112,184,160,.22); border-radius: 8px; background: rgba(47,101,82,.2); color: #c5e6d8; font-size: 10px; font-weight: 750; white-space: nowrap; }
+      .ev-yield-value { width: fit-content; max-width: 100%; padding: 3px 8px; border: 1px solid rgba(126,214,183,.2); border-radius: 999px; background: transparent; color: #b6e3d0; font-size: 10px; font-weight: 800; white-space: nowrap; }
       .quick-stats {
         display: grid;
-        grid-template-columns: repeat(6, minmax(48px, 1fr));
+        grid-template-columns: repeat(6, minmax(44px, 1fr));
         gap: 5px;
         margin: 0;
       }
       .quick-stats div {
-        height: 44px;
+        height: 46px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
         border-radius: 10px;
-        background: #213a58;
+        background: #1c222b;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -734,18 +750,21 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       .quick-stats span {
         color: #8b9aaf;
         font-size: 8px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
       }
       .quick-stats strong {
         margin-top: 2px;
-        font-size: 12px;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
       }
       .card-data { grid-column: 5; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
       .empty-state {
         grid-column: 1/-1;
         min-height: 300px;
         border: 1px solid rgba(170, 184, 203, 0.08);
-        border-radius: 24px;
-        background: #192d46;
+        border-radius: 16px;
+        background: #171c24;
         display: grid;
         place-content: center;
         text-align: center;
@@ -761,123 +780,20 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         margin: 0;
         color: #aab8cb;
       }
-      .detail-backdrop {
-        position: fixed;
-        z-index: 60;
-        inset: 0;
-        background: rgba(5, 10, 18, 0.62);
-        backdrop-filter: blur(5px);
-      }
-      .detail-panel {
-        position: fixed;
-        z-index: 61;
-        right: 18px;
-        top: 18px;
-        bottom: 18px;
-        width: min(390px, calc(100% - 36px));
-        border: 1px solid rgba(170, 184, 203, 0.12);
-        border-radius: 28px;
-        background: #101b2d;
-        padding: 18px;
-        overflow-y: auto;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
-      }
-      .detail-close {
-        position: absolute;
-        z-index: 3;
-        right: 16px;
-        top: 16px;
-        width: 38px;
-        height: 38px;
-        border: 1px solid rgba(170, 184, 203, 0.1);
-        border-radius: 12px;
-        background: #192d46;
-        color: #edf4fc;
-        font-size: 20px;
-      }
-      .detail-hero {
-        height: 220px;
-        border-radius: 22px;
-        background: #192d46;
-        display: grid;
-        place-items: center;
-        position: relative;
-      }
-      .detail-hero img {
-        width: 190px;
-        height: 190px;
-        object-fit: contain;
-      }
-      .detail-dex {
-        position: absolute;
-        left: 16px;
-        top: 14px;
-        color: #8dbfff;
-        font-size: 12px;
-        font-weight: 900;
-      }
-      .detail-title {
-        padding: 16px 2px;
-      }
-      .detail-title p {
-        margin: 0;
-        color: #8dbfff;
-        text-transform: uppercase;
-        font-size: 10px;
-      }
-      .detail-title h2 {
-        margin: 4px 0 8px;
-        font-size: 28px;
-      }
-      .regional-form-switcher { position: absolute; left: 14px; bottom: 14px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid rgba(141,191,255,.16); border-radius: 11px; background: rgba(25,45,70,.9); }
-      .regional-form-switcher button { padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #aab8cb; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
-      .regional-form-switcher button.active { border-color: rgba(141,191,255,.38); background: #315b85; color: #fff; }
-      .detail-section {
-        border: 1px solid rgba(170, 184, 203, 0.08);
-        border-radius: 18px;
-        background: #192d46;
-        padding: 14px;
-        margin-top: 10px;
-      }
-      .detail-section h3 {
-        margin: 0 0 10px;
-        font-size: 13px;
-      }
-      .moves-game-picker { display: grid; gap: 6px; color: #aab8cb; font-size: 11px; }
-      .moves-game-picker select { width: 100%; padding: 9px; border: 1px solid rgba(170,184,203,.2); border-radius: 10px; background: #213a58; color: #e8eef6; }
-      .moves-game-label { margin: 0 0 9px; color: #aab8cb; font-size: 11px; }
-      .moves-list { max-height: 240px; overflow-y: auto; overflow-x: hidden; margin-top: 8px; scrollbar-width: none; -ms-overflow-style: none; }
-      .moves-list::-webkit-scrollbar { display: none; }
-      .move-row { display: grid; grid-template-columns: 58px 28px minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 6px 0; border-top: 1px solid rgba(170,184,203,.1); font-size: 12px; }
-      .move-type, .move-category-slot { display: flex; justify-content: center; align-items: center; }
-      .move-type app-type-badge { transform: scale(.76); }
-      .move-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
-      .move-category-icon { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
-      .move-category-icon svg { width: 18px; height: 18px; }
-      .move-row strong { color: #8ed6b7; white-space: nowrap; font-size: 11px; }
-      .ability-list {
-        display: flex;
-        gap: 7px;
-        flex-wrap: wrap;
-      }
-      .ability-list span {
-        padding: 7px 9px;
-        border-radius: 10px;
-        background: #213a58;
-        color: #cbd7e6;
-        font-size: 11px;
-      }
       @media (max-width: 1200px) {
         .pokemon-grid {
           display: flex;
         }
       }
-      @media (max-width: 900px) {
-        .pokemon-grid {
-          display: flex;
-        }
+      @media (max-width: 1180px) {
         .pokemon-card {
-          grid-template-columns: 48px 52px minmax(90px, 1fr) 120px minmax(315px, 330px);
+          grid-template-columns: 40px 58px minmax(120px, 1fr) auto minmax(240px, 1fr);
+          padding: 8px 12px;
+        }
+      }
+      @media (max-width: 900px) {
+        .pokemon-card {
+          grid-template-columns: 38px 52px minmax(90px, 1fr) auto minmax(210px, 1fr);
         }
         .ev-yield-inline { grid-column: 4; }
         .card-data { grid-column: 5; }
@@ -899,8 +815,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         }
         .pokemon-card {
           min-height: 82px;
-          grid-template-columns: 42px 48px minmax(90px, 1fr) 120px;
-          padding: 5px 8px;
+          grid-template-columns: 40px 52px minmax(90px, 1fr) auto;
+          padding: 6px 10px;
         }
         .pokemon-art,
         .card-top {
@@ -928,8 +844,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         }
         .pokemon-card {
           min-height: 74px;
-          grid-template-columns: 38px 44px minmax(75px, 1fr) 96px;
-          padding: 5px 7px;
+          grid-template-columns: 36px 46px minmax(70px, 1fr) auto;
+          padding: 6px 8px;
         }
         .pokemon-art,
         .card-top {
@@ -1002,7 +918,8 @@ export class SerebiiTable {
     'x-y-central': 'x-y', 'x-y-coastal': 'x-y', 'x-y-mountain': 'x-y', 'sun-moon': 'sun-moon',
     'ultra-sun-ultra-moon': 'ultra-sun-ultra-moon', 'sword-shield': 'sword-shield', 'isle-of-armor': 'sword-shield',
     'crown-tundra': 'sword-shield', 'legends-arceus': 'legends-arceus', 'scarlet-violet': 'scarlet-violet',
-    'teal-mask': 'scarlet-violet', 'indigo-disk': 'scarlet-violet', 'legends-z-a': 'legends-z-a',
+    'teal-mask': 'scarlet-violet', 'indigo-disk': 'scarlet-violet', 'legends-z-a': 'legends-za',
+    'mega-evolution': 'mega-dimension',
   };
 
   requiresGameChoice(): boolean {
@@ -1154,7 +1071,7 @@ export class SerebiiTable {
       const batch = await Promise.all(moves.slice(index, index + 8).map(async (move) => {
         try {
           const details = await loadMoveDetails(move.url);
-          return { ...move, type: details.type, category: details.category };
+          return { ...move, type: details.type, category: details.category, power: details.power };
         } catch {
           return move;
         }

@@ -17,6 +17,46 @@ interface PokemonApi {
   stats: { base_stat: number; effort: number; stat: { name: string } }[];
 }
 
+type DexConfig = {
+  slugs: string[];
+  forms?: string[];
+};
+
+const GAME_DEX: Record<string, DexConfig> = {
+  'red-blue': { slugs: ['kanto'] },
+  yellow: { slugs: ['kanto'] },
+  frlg: { slugs: ['kanto'] },
+  'lets-go': { slugs: ['letsgo-kanto'] },
+  'gold-silver': { slugs: ['original-johto'] },
+  crystal: { slugs: ['original-johto'] },
+  hgss: { slugs: ['updated-johto'] },
+  'ruby-sapphire': { slugs: ['hoenn'] },
+  emerald: { slugs: ['hoenn', 'updated-hoenn'] },
+  'omega-ruby-alpha-sapphire': { slugs: ['updated-hoenn'] },
+  'diamond-pearl': { slugs: ['original-sinnoh'] },
+  platinum: { slugs: ['extended-sinnoh'] },
+  'brilliant-diamond-shining-pearl': { slugs: ['original-sinnoh'] },
+  'black-white': { slugs: ['original-unova'] },
+  'black-2-white-2': { slugs: ['updated-unova'] },
+  'x-y-central': { slugs: ['kalos-central'] },
+  'x-y-coastal': { slugs: ['kalos-coastal'] },
+  'x-y-mountain': { slugs: ['kalos-mountain'] },
+  'sun-moon': { slugs: ['original-alola'], forms: ['alola'] },
+  'ultra-sun-ultra-moon': { slugs: ['updated-alola'], forms: ['alola'] },
+  'sword-shield': { slugs: ['galar'], forms: ['galar'] },
+  'isle-of-armor': { slugs: ['isle-of-armor'], forms: ['galar'] },
+  'crown-tundra': { slugs: ['crown-tundra'], forms: ['galar'] },
+  'legends-arceus': { slugs: ['hisui'], forms: ['hisui'] },
+  'scarlet-violet': { slugs: ['paldea'], forms: ['paldea'] },
+  'teal-mask': { slugs: ['kitakami'], forms: ['paldea'] },
+  'indigo-disk': { slugs: ['blueberry'], forms: ['paldea'] },
+  'legends-z-a': { slugs: ['lumiose-city'] },
+  'mega-evolution': { slugs: ['hyperspace'] },
+  national: { slugs: ['national'] },
+};
+
+const REGIONAL_FORMS = ['alola', 'galar', 'hisui', 'paldea'];
+
 const pokemonCache = new Map<string, PokemonEntry>();
 let regionalPokemonNames: Promise<string[]> | null = null;
 let pokemonSpeciesIds: Promise<Map<string, number>> | null = null;
@@ -41,6 +81,11 @@ export class PokedexShell {
   readonly recentListOnly = signal(false);
   readonly favoritesOnly = signal(false);
   readonly activeSection = signal<'home' | 'pokemon' | 'favorites' | 'history'>('home');
+  readonly theme = signal<'t' | 'k'>(this.readTheme());
+
+  constructor() {
+    this.applyTheme(this.theme());
+  }
   private requestId = 0;
   private readonly pokemonIdCache = new Map<string, string>();
   private readonly favoriteIdSet = computed(() => new Set(this.favoriteIds()));
@@ -73,11 +118,13 @@ export class PokedexShell {
 
   recordRecentlyViewed(pokemon: PokemonEntry): void {
     const id = this.pokemonId(pokemon);
-    const updated = [pokemon, ...this.recentPokemon().filter((item) => this.pokemonId(item) !== id)].slice(0, 20);
+    // Historia jest wspólna dla wszystkich gier, więc trzyma numer narodowy.
+    const entry = /^\d+$/.test(id) ? { ...pokemon, dex: this.dexLabel(Number(id)) } : pokemon;
+    const updated = [entry, ...this.recentPokemon().filter((item) => this.pokemonId(item) !== id)].slice(0, 20);
     this.recentPokemon.set(updated);
     if (this.recentListOnly()) this.pokemonList.set(updated);
     this.persistHistory(updated);
-    if (!pokemon.evYield) void this.loadMissingEvYield(pokemon);
+    if (!entry.evYield) void this.loadMissingEvYield(entry);
   }
 
   openRecentPokemon(pokemon: PokemonEntry): void {
@@ -148,14 +195,7 @@ export class PokedexShell {
       });
     } catch {
       if (requestId === this.requestId) {
-        try {
-          const fallback = await this.loadPokemonByRange(game);
-          if (requestId === this.requestId) this.pokemonList.set(fallback);
-        } catch {
-          if (requestId === this.requestId) {
-            this.loadError.set('Nie udało się wczytać Pokédexu. Sprawdź połączenie i spróbuj ponownie.');
-          }
-        }
+        this.loadError.set('Nie udało się wczytać Pokédexu. Sprawdź połączenie i spróbuj ponownie.');
       }
     } finally {
       if (requestId === this.requestId) this.loading.set(false);
@@ -179,6 +219,7 @@ export class PokedexShell {
       const entries = await this.loadPokedexEntries('national');
       const knownEntries = new Set(entries.map((entry) => entry.name));
       entries.push(...(await this.loadRegionalForms(entries)).filter((entry) => !knownEntries.has(entry.name)));
+      entries.sort((a, b) => a.entry_number - b.entry_number);
       await this.loadPokemon(entries, (batch) => {
         if (requestId === this.requestId) this.pokemonList.update((items) => [...items, ...batch]);
       });
@@ -203,7 +244,10 @@ export class PokedexShell {
     }
   }
 
-  private async loadRegionalForms(entries: { entry_number: number; name: string }[], generation = 9): Promise<{ entry_number: number; name: string }[]> {
+  private async loadRegionalForms(
+    entries: { entry_number: number; name: string }[],
+    regions: string[] = REGIONAL_FORMS,
+  ): Promise<{ entry_number: number; name: string }[]> {
     try {
       if (!regionalPokemonNames) {
         regionalPokemonNames = fetch('https://pokeapi.co/api/v2/pokemon?limit=20000')
@@ -217,35 +261,39 @@ export class PokedexShell {
             throw error;
           });
       }
-      const regionalNames = [...new Set([...(await regionalPokemonNames), 'vulpix-alola'])];
       const baseDex = new Map(entries.map((entry) => [entry.name, entry.entry_number]));
-      if (!baseDex.has('vulpix') && entries.some((entry) => /^\d+$/.test(entry.name))) baseDex.set('vulpix', 37);
-      if (regionalNames.some((name) => !baseDex.has(name.replace(/-(alola|galar|hisui|paldea).*$/, '')))) {
-        if (!pokemonSpeciesIds) {
-          pokemonSpeciesIds = fetch('https://pokeapi.co/api/v2/pokemon-species?limit=2000')
-            .then(async (response) => {
-              if (!response.ok) throw new Error('Pokémon species unavailable');
-              const data: { results: { name: string; url: string }[] } = await response.json();
-              return new Map(data.results.map((species) => [species.name, Number(species.url.match(/pokemon-species\/(\d+)/)?.[1]) || 0]));
-            })
-            .catch((error: unknown) => {
-              pokemonSpeciesIds = null;
-              throw error;
-            });
-        }
-        const speciesIds = await pokemonSpeciesIds;
+      // Fallback for numeric-only lists: resolve species numbers from the national species list.
+      if (entries.length && entries.every((entry) => /^\d+$/.test(entry.name))) {
+        const speciesIds = await this.loadSpeciesIds();
         for (const [name, id] of speciesIds) if (id && !baseDex.has(name)) baseDex.set(name, id);
       }
-      const regionalEntries = await Promise.all(regionalNames.map(async (name) => {
-        const baseName = name.replace(/-(alola|galar|hisui|paldea).*$/, '');
-        const dexNumber = baseDex.get(baseName);
-        const formGeneration = ({ alola: 7, galar: 8, hisui: 8, paldea: 9 } as Record<string, number>)[name.match(/-(alola|galar|hisui|paldea)/)?.[1] ?? ''];
-        return dexNumber && formGeneration <= generation ? { entry_number: dexNumber, name } : null;
-      }));
+      const pattern = new RegExp(`-(${regions.join('|')})(-|$)`);
+      const regionalEntries = (await regionalPokemonNames)
+        .filter((name) => pattern.test(name))
+        .map((name) => {
+          const dexNumber = baseDex.get(name.replace(/-(alola|galar|hisui|paldea).*$/, ''));
+          return dexNumber ? { entry_number: dexNumber, name } : null;
+        });
       return regionalEntries.filter((entry): entry is { entry_number: number; name: string } => entry !== null);
     } catch {
       return [];
     }
+  }
+
+  private async loadSpeciesIds(): Promise<Map<string, number>> {
+    if (!pokemonSpeciesIds) {
+      pokemonSpeciesIds = fetch('https://pokeapi.co/api/v2/pokemon-species?limit=2000')
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Pokémon species unavailable');
+          const data: { results: { name: string; url: string }[] } = await response.json();
+          return new Map(data.results.map((species) => [species.name, Number(species.url.match(/pokemon-species\/(\d+)/)?.[1]) || 0]));
+        })
+        .catch((error: unknown) => {
+          pokemonSpeciesIds = null;
+          throw error;
+        });
+    }
+    return pokemonSpeciesIds;
   }
 
   backToRegions(): void {
@@ -263,6 +311,28 @@ export class PokedexShell {
 
   selectHome(): void {
     this.backToRegions();
+  }
+
+  setTheme(theme: 't' | 'k'): void {
+    this.theme.set(theme);
+    this.applyTheme(theme);
+    try {
+      localStorage.setItem('pokedex-theme', theme);
+    } catch {
+      // Keep the chosen theme for this session when storage is unavailable.
+    }
+  }
+
+  private applyTheme(theme: 't' | 'k'): void {
+    document.documentElement.dataset['theme'] = theme;
+  }
+
+  private readTheme(): 't' | 'k' {
+    try {
+      return localStorage.getItem('pokedex-theme') === 't' ? 't' : 'k';
+    } catch {
+      return 'k';
+    }
   }
 
   private readFavorites(): string[] {
@@ -565,58 +635,19 @@ export class PokedexShell {
   private async loadPokedexEntries(
     gameId: string,
   ): Promise<{ entry_number: number; name: string }[]> {
-    const slugs: Record<string, string[]> = {
-      'red-blue': ['kanto'],
-      yellow: ['kanto'],
-      frlg: ['kanto'],
-      'lets-go': ['kanto'],
-      'gold-silver': ['original-johto'],
-      crystal: ['original-johto'],
-      hgss: ['updated-johto'],
-      'ruby-sapphire': ['hoenn'],
-      emerald: ['hoenn', 'updated-hoenn'],
-      'omega-ruby-alpha-sapphire': ['updated-hoenn'],
-      'diamond-pearl': ['original-sinnoh'],
-      platinum: ['extended-sinnoh'],
-      'brilliant-diamond-shining-pearl': ['extended-sinnoh'],
-      'black-white': ['original-unova'],
-      'black-2-white-2': ['updated-unova'],
-      'x-y-central': ['kalos-central'],
-      'x-y-coastal': ['kalos-coastal'],
-      'x-y-mountain': ['kalos-mountain'],
-      'sun-moon': ['original-alola'],
-      'ultra-sun-ultra-moon': ['updated-alola'],
-      'sword-shield': ['galar'],
-      'isle-of-armor': ['galar'],
-      'crown-tundra': ['galar'],
-      'legends-arceus': ['hisui'],
-      'scarlet-violet': ['paldea'],
-      'teal-mask': ['kitakami'],
-      'indigo-disk': ['blueberry'],
-      national: ['national'],
-    };
+    const config = GAME_DEX[gameId];
+    if (!config) throw new Error('Unknown Pokédex');
 
-    for (const slug of slugs[gameId] ?? []) {
-      const response = await fetch(`https://pokeapi.co/api/v2/pokedex/${slug}`);
-      if (!response.ok) continue;
-      const data: { pokemon_entries: PokedexEntry[] } = await response.json();
+    for (const slug of config.slugs) {
+      const data = await this.fetchJson<{ pokemon_entries: PokedexEntry[] }>(
+        `https://pokeapi.co/api/v2/pokedex/${slug}`,
+      );
+      if (!data) continue;
       const entries = data.pokemon_entries
         .map((entry) => ({ entry_number: entry.entry_number, name: entry.pokemon_species.name }))
         .sort((a, b) => a.entry_number - b.entry_number);
-      const generation: Record<string, number> = {
-        'red-blue': 1, yellow: 1, 'gold-silver': 2, crystal: 2, frlg: 3,
-        'ruby-sapphire': 3, emerald: 3, hgss: 4, 'diamond-pearl': 4, platinum: 4,
-        'black-white': 5, 'black-2-white-2': 5, 'omega-ruby-alpha-sapphire': 6,
-        'x-y-central': 6, 'x-y-coastal': 6, 'x-y-mountain': 6,
-        'lets-go': 7, 'sun-moon': 7, 'ultra-sun-ultra-moon': 7,
-        'sword-shield': 8, 'isle-of-armor': 8, 'crown-tundra': 8, 'legends-arceus': 8,
-        'brilliant-diamond-shining-pearl': 8,
-        'scarlet-violet': 9, 'teal-mask': 9, 'indigo-disk': 9, 'legends-z-a': 9,
-        national: 9,
-      };
-      const currentGeneration = generation[gameId] ?? 9;
-      if (currentGeneration >= 7) entries.push(...await this.loadRegionalForms(entries, currentGeneration));
-      return entries;
+      if (config.forms?.length) entries.push(...await this.loadRegionalForms(entries, config.forms));
+      return entries.sort((a, b) => a.entry_number - b.entry_number);
     }
     throw new Error('PokeAPI Pokédex unavailable');
   }
@@ -626,49 +657,66 @@ export class PokedexShell {
     onBatch?: (pokemon: PokemonEntry[]) => void,
   ): Promise<PokemonEntry[]> {
     const result: PokemonEntry[] = [];
+    let loaded = 0;
     for (let i = 0; i < entries.length; i += 48) {
       const batch = entries.slice(i, i + 48);
-      const details = await Promise.all(
-        batch.map(async (entry) => {
-          const cacheKey = entry.name.toLowerCase();
-          const cached = pokemonCache.get(cacheKey);
-          if (cached) return { ...cached, dex: `#${String(entry.entry_number).padStart(3, '0')}` };
-          const response = await fetch(
-            `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(entry.name)}`,
-          );
-          if (!response.ok) throw new Error('Pokemon unavailable');
-          const pokemon = this.toPokemonEntry(entry.entry_number, await response.json());
-          pokemonCache.set(cacheKey, pokemon);
-          return pokemon;
-        }),
-      );
+      const details = (
+        await Promise.all(
+          batch.map(async (entry) => {
+            const cacheKey = entry.name.toLowerCase();
+            const cached = pokemonCache.get(cacheKey);
+            if (cached) {
+              loaded++;
+              return { ...cached, dex: this.dexLabel(entry.entry_number) };
+            }
+            const data = await this.fetchPokemon(entry.name);
+            if (!data) return null;
+            const pokemon = this.toPokemonEntry(entry.entry_number, data);
+            pokemonCache.set(cacheKey, pokemon);
+            loaded++;
+            return pokemon;
+          }),
+        )
+      ).filter((pokemon): pokemon is PokemonEntry => pokemon !== null);
       result.push(...details);
-      onBatch?.(details);
+      if (details.length) onBatch?.(details);
     }
+    // A single unavailable sprite must not discard the whole Pokédex; only fail when nothing loaded.
+    if (!loaded && entries.length) throw new Error('Pokemon unavailable');
     return result;
   }
 
-  private async loadPokemonByRange(game: GameOption): Promise<PokemonEntry[]> {
-    const region = this.regions.find((item) => item.games.some((option) => option.id === game.id));
-    const ranges: Record<string, [number, number]> = {
-      kanto: [1, 151],
-      johto: [152, 251],
-      hoenn: [252, 386],
-      sinnoh: [387, 493],
-      unova: [494, 649],
-      kalos: [650, 721],
-      alola: [722, 809],
-      galar: [810, 898],
-      hisui: [899, 905],
-      paldea: [906, 1025],
-      'lumiose city': [650, 721],
-    };
-    const range = ranges[region?.name.toLowerCase() ?? ''] ?? [1, 151];
-    const entries = Array.from({ length: range[1] - range[0] + 1 }, (_, index) => {
-      const id = range[0] + index;
-      return { entry_number: id, name: String(id) };
-    });
-    return this.loadPokemon(entries);
+  private dexLabel(number: number): string {
+    return `#${String(number).padStart(3, '0')}`;
+  }
+
+  private async fetchPokemon(name: string): Promise<PokemonApi | null> {
+    const direct = await this.fetchJson<PokemonApi>(
+      `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(name)}`,
+    );
+    if (direct) return direct;
+    // Some species have no default Pokémon endpoint (deoxys, wormadam…), so use their species variety.
+    const species = await this.fetchJson<{ varieties?: { pokemon: { name: string }; is_default: boolean }[] }>(
+      `https://pokeapi.co/api/v2/pokemon-species/${encodeURIComponent(name)}`,
+    );
+    const variety = species?.varieties?.find((item) => item.is_default) ?? species?.varieties?.[0];
+    if (!variety) return null;
+    return this.fetchJson<PokemonApi>(
+      `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(variety.pokemon.name)}`,
+    );
+  }
+
+  private async fetchJson<T>(url: string): Promise<T | null> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(url);
+        if (response.ok) return (await response.json()) as T;
+        if (response.status === 400 || response.status === 404) return null;
+      } catch {
+        // Retry transient network failures below.
+      }
+    }
+    return null;
   }
 
   private toPokemonEntry(dex: number, pokemon: PokemonApi): PokemonEntry {
@@ -679,7 +727,7 @@ export class PokedexShell {
       .replaceAll('-', ' ')
       .replace(/(^|[\s(])\w/g, (letter) => letter.toUpperCase());
     return {
-      dex: `#${String(dex).padStart(3, '0')}`,
+      dex: this.dexLabel(dex),
       sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`,
       name: title,
       types: pokemon.types.map((item) =>

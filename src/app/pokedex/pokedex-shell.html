@@ -1,24 +1,40 @@
 <div class="app-shell">
-  <aside class="sidebar">
+  <header class="topbar">
     <div class="brand-mark">
       <span class="pokeball"><span></span></span>
       <div><strong>Pokédex</strong><small>Trainer Panel</small></div>
     </div>
     <nav class="side-nav" aria-label="Główna nawigacja">
-      <button class="nav-item" type="button" [class.active]="activeSection() === 'home'" [attr.aria-current]="activeSection() === 'home' ? 'page' : null" (click)="selectHome()">
-        <span class="nav-icon">⌂</span><span>Start</span>
+      <button class="nav-item" type="button" aria-label="Start" [class.active]="activeSection() === 'home'" [attr.aria-current]="activeSection() === 'home' ? 'page' : null" (click)="selectHome()">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5H15V14H9v6.5H5.5A1.5 1.5 0 0 1 4 19z" /></svg>
+        </span>
+        <span>Start</span>
       </button>
-      <button class="nav-item" type="button" [class.active]="activeSection() === 'pokemon'" [attr.aria-current]="activeSection() === 'pokemon' ? 'page' : null" (click)="selectAllPokemon()">
-        <span class="nav-icon">◫</span><span>Pokémony</span>
+      <button class="nav-item" type="button" aria-label="Pokémony" [class.active]="activeSection() === 'pokemon'" [attr.aria-current]="activeSection() === 'pokemon' ? 'page' : null" (click)="selectAllPokemon()">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>
+        </span>
+        <span>Pokémony</span>
       </button>
-      <button class="nav-item" type="button" [class.active]="activeSection() === 'favorites'" [attr.aria-current]="activeSection() === 'favorites' ? 'page' : null" (click)="selectFavorites()">
-        <span class="nav-icon">♡</span><span>Ulubione</span>
+      <button class="nav-item" type="button" aria-label="Ulubione" [class.active]="activeSection() === 'favorites'" [attr.aria-current]="activeSection() === 'favorites' ? 'page' : null" (click)="selectFavorites()">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.2s-7.2-4.5-7.2-9.3A4.2 4.2 0 0 1 12 8.3a4.2 4.2 0 0 1 7.2 2.6c0 4.8-7.2 9.3-7.2 9.3z" /></svg>
+        </span>
+        <span>Ulubione</span>
       </button>
       <button class="nav-item" type="button" [class.active]="activeSection() === 'history'" [attr.aria-current]="activeSection() === 'history' ? 'page' : null" (click)="showRecentPokemon()" aria-label="Historia">
-        <span class="nav-icon">◷</span><span>Historia</span>
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2" /><path d="M12 7.6V12l3 1.9" /></svg>
+        </span>
+        <span>Historia</span>
       </button>
+      <div class="theme-switch" role="group" aria-label="Motyw">
+        <button type="button" class="theme-option" title="Motyw T" [class.active]="theme() === 't'" [attr.aria-pressed]="theme() === 't'" (click)="setTheme('t')">T</button>
+        <button type="button" class="theme-option" title="Motyw K" [class.active]="theme() === 'k'" [attr.aria-pressed]="theme() === 'k'" (click)="setTheme('k')">K</button>
+      </div>
     </nav>
-  </aside>
+  </header>
 
   <main class="app-main">
     @if (!selectedGame()) {
@@ -62,7 +78,7 @@
       </section>
       @if (homeSelectedPokemon(); as pokemon) {
         <app-serebii-table
-          [game]="{ id: 'recent-detail', label: 'Pokémon', gradient: '#192d46', hasAbilities: true }"
+          [game]="{ id: 'recent-detail', label: 'Pokémon', gradient: '#171c24', hasAbilities: true }"
           [pokemonList]="[pokemon]"
           [favoriteIds]="favoriteIds()"
           [initialPokemon]="pokemon"
@@ -97,11 +113,21 @@
   </main>
 
   <nav class="bottom-nav" aria-label="Nawigacja mobilna">
-    <button type="button" [class.active]="activeSection() === 'home'" [attr.aria-current]="activeSection() === 'home' ? 'page' : null" (click)="selectHome()"><span>⌂</span><small>Start</small></button>
-    <button type="button" [class.active]="activeSection() === 'pokemon'" [attr.aria-current]="activeSection() === 'pokemon' ? 'page' : null" (click)="selectAllPokemon()">
-      <span>◫</span><small>Pokémony</small>
+    <button type="button" [class.active]="activeSection() === 'home'" [attr.aria-current]="activeSection() === 'home' ? 'page' : null" (click)="selectHome()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5H15V14H9v6.5H5.5A1.5 1.5 0 0 1 4 19z" /></svg>
+      <small>Start</small>
     </button>
-    <button type="button" [class.active]="activeSection() === 'favorites'" [attr.aria-current]="activeSection() === 'favorites' ? 'page' : null" (click)="selectFavorites()"><span>♡</span><small>Ulubione</small></button>
-    <button type="button" [class.active]="activeSection() === 'history'" [attr.aria-current]="activeSection() === 'history' ? 'page' : null" (click)="showRecentPokemon()"><span>◷</span><small>Historia</small></button>
+    <button type="button" [class.active]="activeSection() === 'pokemon'" [attr.aria-current]="activeSection() === 'pokemon' ? 'page' : null" (click)="selectAllPokemon()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>
+      <small>Pokémony</small>
+    </button>
+    <button type="button" [class.active]="activeSection() === 'favorites'" [attr.aria-current]="activeSection() === 'favorites' ? 'page' : null" (click)="selectFavorites()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.2s-7.2-4.5-7.2-9.3A4.2 4.2 0 0 1 12 8.3a4.2 4.2 0 0 1 7.2 2.6c0 4.8-7.2 9.3-7.2 9.3z" /></svg>
+      <small>Ulubione</small>
+    </button>
+    <button type="button" [class.active]="activeSection() === 'history'" [attr.aria-current]="activeSection() === 'history' ? 'page' : null" (click)="showRecentPokemon()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2" /><path d="M12 7.6V12l3 1.9" /></svg>
+      <small>Historia</small>
+    </button>
   </nav>
 </div>
