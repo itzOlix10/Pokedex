@@ -29,11 +29,11 @@
         </span>
         <span>Historia</span>
       </button>
-      <div class="theme-switch" role="group" aria-label="Motyw">
-        <button type="button" class="theme-option" title="Motyw T" [class.active]="theme() === 't'" [attr.aria-pressed]="theme() === 't'" (click)="setTheme('t')">T</button>
-        <button type="button" class="theme-option" title="Motyw K" [class.active]="theme() === 'k'" [attr.aria-pressed]="theme() === 'k'" (click)="setTheme('k')">K</button>
-      </div>
     </nav>
+    <div class="theme-switch" role="group" aria-label="Motyw">
+      <button type="button" class="theme-option" title="Motyw T" [class.active]="theme() === 't'" [attr.aria-pressed]="theme() === 't'" (click)="setTheme('t')">T</button>
+      <button type="button" class="theme-option" title="Motyw O" [class.active]="theme() === 'o'" [attr.aria-pressed]="theme() === 'o'" (click)="setTheme('o')">O</button>
+    </div>
   </header>
 
   <main class="app-main">

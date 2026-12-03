@@ -345,6 +345,7 @@
     display: none;
   }
 
+
   .nav-item > span:last-child {
     display: none;
   }
@@ -365,6 +366,20 @@
 
   .topbar {
     padding: 10px 14px;
+    gap: 12px;
+  }
+
+  /* Mobile navigation lives in the bottom bar only. */
+  .side-nav {
+    display: none;
+  }
+
+  .brand-mark div {
+    display: block;
+  }
+
+  .theme-switch {
+    margin-left: auto;
   }
 
   .app-main {

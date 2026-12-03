@@ -81,7 +81,7 @@ export class PokedexShell {
   readonly recentListOnly = signal(false);
   readonly favoritesOnly = signal(false);
   readonly activeSection = signal<'home' | 'pokemon' | 'favorites' | 'history'>('home');
-  readonly theme = signal<'t' | 'k'>(this.readTheme());
+  readonly theme = signal<'t' | 'o'>(this.readTheme());
 
   constructor() {
     this.applyTheme(this.theme());
@@ -313,7 +313,7 @@ export class PokedexShell {
     this.backToRegions();
   }
 
-  setTheme(theme: 't' | 'k'): void {
+  setTheme(theme: 't' | 'o'): void {
     this.theme.set(theme);
     this.applyTheme(theme);
     try {
@@ -323,15 +323,17 @@ export class PokedexShell {
     }
   }
 
-  private applyTheme(theme: 't' | 'k'): void {
+  private applyTheme(theme: 't' | 'o'): void {
     document.documentElement.dataset['theme'] = theme;
   }
 
-  private readTheme(): 't' | 'k' {
+  private readTheme(): 't' | 'o' {
     try {
-      return localStorage.getItem('pokedex-theme') === 't' ? 't' : 'k';
+      // "k" was the old name of the editorial theme; keep saved preferences working.
+      const stored = localStorage.getItem('pokedex-theme');
+      return stored === 't' ? 't' : 'o';
     } catch {
-      return 'k';
+      return 'o';
     }
   }
 

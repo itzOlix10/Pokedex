@@ -64,6 +64,7 @@ body {
   right: 18px;
   top: 18px;
   bottom: 18px;
+  box-sizing: border-box;
   width: min(392px, calc(100% - 36px));
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
@@ -744,4 +745,1093 @@ html[data-theme='t'] .app-shell .bottom-nav button.active {
 }
 html[data-theme='t'] .app-shell .bottom-nav button.active svg {
   color: var(--t-text);
+}
+
+/* Motyw O — Editorial Minimalism (dark)
+   Graphite paper, hairline rules, serif display type and a single cool accent. */
+html[data-theme='o'] {
+  color-scheme: dark;
+  background: #131312;
+  scrollbar-color: #383836 #131312;
+  --o-bg: #131312;
+  --o-bg-soft: #171716;
+  --o-surface: #1b1b19;
+  --o-raised: #202020;
+  --o-text: #ece9e2;
+  --o-text-soft: #b6b2aa;
+  --o-muted: #8c887f;
+  --o-dim: #6d6a63;
+  --o-line: rgba(236, 233, 226, 0.1);
+  --o-line-soft: rgba(236, 233, 226, 0.055);
+  --o-accent: #a8bccb;
+  --o-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --o-sans: 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+html[data-theme='o'] body {
+  background: var(--o-bg);
+  color: var(--o-text);
+  font-family: var(--o-sans);
+}
+html[data-theme='o'] ::selection {
+  background: rgba(168, 188, 203, 0.26);
+  color: #fff;
+}
+html[data-theme='o']::-webkit-scrollbar,
+html[data-theme='o'] .detail-panel::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html[data-theme='o']::-webkit-scrollbar-track,
+html[data-theme='o'] .detail-panel::-webkit-scrollbar-track {
+  background: var(--o-bg);
+}
+html[data-theme='o']::-webkit-scrollbar-thumb,
+html[data-theme='o'] .detail-panel::-webkit-scrollbar-thumb {
+  border: 2px solid var(--o-bg);
+  border-radius: 0;
+  background: #383836;
+}
+html[data-theme='o']::-webkit-scrollbar-thumb:hover,
+html[data-theme='o'] .detail-panel::-webkit-scrollbar-thumb:hover {
+  background: #4a4a47;
+}
+html[data-theme='o'] .app-shell {
+  background: var(--o-bg);
+  color: var(--o-text);
+  font-family: var(--o-sans);
+}
+html[data-theme='o'] .app-shell :focus-visible {
+  outline: 1px solid var(--o-accent);
+  outline-offset: 3px;
+}
+
+/* Masthead */
+html[data-theme='o'] .topbar {
+  padding: 15px clamp(20px, 5vw, 72px);
+  border-bottom: 1px solid var(--o-line);
+  background: var(--o-bg);
+  gap: 28px;
+}
+html[data-theme='o'] .brand-mark {
+  gap: 12px;
+}
+html[data-theme='o'] .brand-mark strong {
+  font-family: var(--o-serif);
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+html[data-theme='o'] .brand-mark small {
+  margin-top: 5px;
+  color: var(--o-dim);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .pokeball {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(236, 233, 226, 0.34);
+  background: linear-gradient(transparent 0 47.5%, rgba(236, 233, 226, 0.22) 47.5% 52.5%, transparent 52.5%);
+}
+html[data-theme='o'] .pokeball span {
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(236, 233, 226, 0.55);
+  background: var(--o-bg);
+}
+
+/* Navigation — text first, hairline active state */
+html[data-theme='o'] .side-nav {
+  gap: 0;
+}
+html[data-theme='o'] .nav-item {
+  height: 42px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: color 0.18s ease, box-shadow 0.18s ease;
+}
+html[data-theme='o'] .nav-item.active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--o-text);
+  box-shadow: inset 0 -1px 0 var(--o-accent);
+}
+html[data-theme='o'] .nav-item:hover:not(.active) {
+  background: transparent;
+  color: var(--o-text);
+}
+html[data-theme='o'] .nav-icon,
+html[data-theme='o'] .nav-item.active .nav-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+html[data-theme='o'] .nav-icon svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.4;
+}
+html[data-theme='o'] .theme-switch {
+  margin-left: 18px;
+  padding: 2px;
+  border: 1px solid var(--o-line);
+  border-radius: 0;
+  gap: 0;
+}
+html[data-theme='o'] .theme-option {
+  width: 27px;
+  height: 26px;
+  border-radius: 0;
+  color: var(--o-dim);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  transition: color 0.18s ease, box-shadow 0.18s ease;
+}
+html[data-theme='o'] .theme-option:hover {
+  color: var(--o-text);
+}
+html[data-theme='o'] .theme-option.active {
+  background: transparent;
+  color: var(--o-text);
+  box-shadow: inset 0 -1px 0 var(--o-accent);
+}
+
+/* Page rhythm */
+html[data-theme='o'] .app-main {
+  padding: clamp(28px, 4vw, 52px) clamp(20px, 5vw, 72px) 72px;
+}
+html[data-theme='o'] .dashboard-header {
+  align-items: flex-end;
+  margin-bottom: 34px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--o-line);
+}
+html[data-theme='o'] .dashboard-header h1 {
+  margin: 0;
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: clamp(40px, 5.6vw, 66px);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+}
+html[data-theme='o'] .eyebrow {
+  margin: 0 0 12px;
+  color: var(--o-accent);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+}
+html[data-theme='o'] .recent-section {
+  margin-top: 0;
+}
+html[data-theme='o'] .region-section {
+  margin-top: 46px;
+  padding: 0;
+}
+html[data-theme='o'] .section-heading {
+  align-items: flex-end;
+  margin-bottom: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--o-line);
+}
+html[data-theme='o'] .section-heading h2 {
+  margin: 0;
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: clamp(26px, 2.6vw, 32px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+html[data-theme='o'] .section-heading .eyebrow {
+  margin-bottom: 7px;
+  color: var(--o-dim);
+  font-size: 8.5px;
+  letter-spacing: 0.2em;
+}
+html[data-theme='o'] .text-button {
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-text-soft);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+html[data-theme='o'] .text-button:hover {
+  background: transparent;
+  color: var(--o-accent);
+  border-bottom-color: var(--o-accent);
+}
+html[data-theme='o'] .recent-grid {
+  gap: 0 32px;
+}
+html[data-theme='o'] .recent-card {
+  min-height: 78px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  background: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+html[data-theme='o'] .recent-card:hover {
+  background: transparent;
+  border-bottom-color: var(--o-line);
+}
+html[data-theme='o'] .recent-card strong {
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+html[data-theme='o'] .recent-card small {
+  margin-top: 5px;
+  color: var(--o-dim);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .recent-empty {
+  padding: 20px 0;
+  border: 0;
+  border-bottom: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  color: var(--o-muted);
+  font-size: 12.5px;
+}
+
+/* Regions — editorial index, no boxes */
+html[data-theme='o'] .region-grid {
+  gap: 0 32px;
+}
+html[data-theme='o'] .region-card {
+  min-height: 0;
+  padding: 18px 0 24px;
+  border: 0;
+  border-top: 1px solid var(--o-line);
+  border-radius: 0;
+  background: transparent;
+  transition: border-color 0.18s ease;
+}
+html[data-theme='o'] .region-card:hover {
+  border-color: var(--o-text-soft);
+  background: transparent;
+}
+html[data-theme='o'] .region-header {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  align-items: flex-end;
+}
+html[data-theme='o'] .app-shell .region-header p {
+  margin: 0 0 6px;
+  color: var(--o-dim);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+}
+html[data-theme='o'] .app-shell .region-header h3 {
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+html[data-theme='o'] .region-number {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-dim);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+}
+html[data-theme='o'] .starter-row {
+  height: 82px;
+  justify-content: flex-start;
+  padding-left: 2px;
+}
+html[data-theme='o'] .starter-row img {
+  width: 64px;
+  height: 64px;
+  margin-inline: -2px;
+}
+html[data-theme='o'] .game-list {
+  margin-top: 10px;
+  gap: 0;
+  border-top: 1px solid var(--o-line-soft);
+}
+html[data-theme='o'] .game-button {
+  min-height: 40px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-text-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+html[data-theme='o'] .game-button:hover {
+  background: transparent;
+  border-color: var(--o-line);
+  color: var(--o-text);
+}
+html[data-theme='o'] .app-shell .game-button b,
+html[data-theme='o'] .app-shell .game-button:hover b {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-dim);
+  font-size: 13px;
+  font-weight: 400;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+html[data-theme='o'] .game-button:hover b {
+  color: var(--o-accent);
+  transform: translateX(3px);
+}
+
+/* Toolbar */
+html[data-theme='o'] .pokemon-header {
+  align-items: flex-end;
+  margin-bottom: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--o-line);
+}
+html[data-theme='o'] .back-button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-text-soft);
+  font-size: 18px;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+html[data-theme='o'] .back-button:hover {
+  border-color: transparent;
+  color: var(--o-accent);
+  transform: translateX(-2px);
+}
+html[data-theme='o'] .app-shell .title-block p {
+  color: var(--o-accent);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+}
+html[data-theme='o'] .title-block h1 {
+  margin: 0;
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: clamp(32px, 3.6vw, 46px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+html[data-theme='o'] .header-filter {
+  width: 196px;
+  height: 42px;
+  padding: 0;
+  gap: 10px;
+}
+html[data-theme='o'] .filter-bar {
+  margin-bottom: 10px;
+}
+html[data-theme='o'] .search-box,
+html[data-theme='o'] .filter-box {
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--o-line);
+  border-radius: 0;
+  background: transparent;
+  transition: border-color 0.18s ease;
+}
+html[data-theme='o'] .search-box {
+  gap: 12px;
+}
+html[data-theme='o'] .app-shell .search-box span,
+html[data-theme='o'] .app-shell .filter-box > span {
+  color: var(--o-dim);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .search-box span {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+html[data-theme='o'] .app-shell .search-box input {
+  background: transparent;
+  color: var(--o-text);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+html[data-theme='o'] .app-shell .search-box input::placeholder {
+  color: var(--o-dim);
+}
+html[data-theme='o'] .search-box:focus-within,
+html[data-theme='o'] .filter-box:focus-within {
+  border-color: var(--o-accent);
+  box-shadow: none;
+}
+html[data-theme='o'] .filter-box {
+  gap: 10px;
+}
+html[data-theme='o'] .app-shell .filter-box select {
+  height: 30px;
+  padding: 0 24px 0 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%239c988f' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 2px center;
+  color: var(--o-text);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+html[data-theme='o'] .filter-box option,
+html[data-theme='o'] .shared-era-section .evolution-era-picker option {
+  background: var(--o-bg-soft);
+  color: var(--o-text);
+}
+
+/* Pokédex index rows */
+html[data-theme='o'] .pokemon-grid {
+  gap: 0;
+}
+html[data-theme='o'] .pokemon-card {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  background: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+html[data-theme='o'] .pokemon-card:hover {
+  background: var(--o-bg-soft);
+  border-bottom-color: var(--o-line);
+}
+html[data-theme='o'] .dex-number {
+  color: var(--o-dim);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+html[data-theme='o'] .favorite-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  color: var(--o-dim);
+  font-size: 14px;
+}
+html[data-theme='o'] .favorite-button:hover {
+  color: var(--o-text-soft);
+}
+html[data-theme='o'] .favorite-button.is-favorite {
+  color: #cfa08f;
+}
+html[data-theme='o'] .pokemon-info h3 {
+  margin: 0 0 6px;
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+}
+html[data-theme='o'] .type-row {
+  gap: 12px;
+}
+html[data-theme='o'] .type-pill {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+html[data-theme='o'] .ev-yield-value {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-dim);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .quick-stats {
+  gap: 0;
+}
+html[data-theme='o'] .app-shell .quick-stats div {
+  height: 38px;
+  padding-left: 10px;
+  border: 0;
+  border-left: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  background: transparent;
+  align-items: flex-start;
+  justify-content: center;
+}
+html[data-theme='o'] .app-shell .quick-stats div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+html[data-theme='o'] .app-shell .quick-stats span {
+  color: var(--o-dim);
+  font-size: 7.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+html[data-theme='o'] .quick-stats strong {
+  margin-top: 4px;
+  color: var(--o-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-theme='o'] .empty-state {
+  min-height: 280px;
+  border: 0;
+  border-top: 1px solid var(--o-line);
+  border-radius: 0;
+  background: transparent;
+}
+html[data-theme='o'] .app-shell .empty-state span {
+  color: var(--o-dim);
+  font-size: 26px;
+}
+html[data-theme='o'] .empty-state h3 {
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: 24px;
+  font-weight: 400;
+}
+html[data-theme='o'] .app-shell .empty-state p {
+  color: var(--o-muted);
+  font-size: 12.5px;
+  max-width: 34ch;
+}
+
+/* Detail panel — a quiet column of typography */
+html[data-theme='o'] .detail-backdrop {
+  background: rgba(8, 8, 8, 0.72);
+}
+html[data-theme='o'] .detail-panel {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 460px;
+  padding: 26px clamp(20px, 3vw, 34px) 44px;
+  border: 0;
+  border-left: 1px solid var(--o-line);
+  border-radius: 0;
+  background: var(--o-bg);
+  scrollbar-color: #383836 transparent;
+}
+html[data-theme='o'] .detail-close {
+  top: 20px;
+  right: 20px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-muted);
+  font-size: 18px;
+}
+html[data-theme='o'] .detail-close:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--o-text);
+}
+html[data-theme='o'] .detail-hero {
+  height: 236px;
+  margin-top: 12px;
+  border: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  background: var(--o-bg-soft);
+}
+html[data-theme='o'] .detail-hero img {
+  width: 196px;
+  height: 196px;
+}
+html[data-theme='o'] .detail-dex {
+  left: 18px;
+  top: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-dim);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+}
+html[data-theme='o'] .detail-hero .shiny-toggle {
+  right: 14px;
+  bottom: 14px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 0;
+  color: var(--o-dim);
+}
+html[data-theme='o'] .detail-hero .shiny-toggle:hover,
+html[data-theme='o'] .detail-hero .shiny-toggle.active {
+  border-color: transparent;
+  background: transparent;
+  color: #d9c79f;
+}
+html[data-theme='o'] .regional-form-switcher {
+  left: 16px;
+  bottom: 14px;
+  padding: 0;
+  gap: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+html[data-theme='o'] .regional-form-switcher button {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--o-muted);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .regional-form-switcher button.active {
+  border: 0;
+  background: transparent;
+  color: var(--o-text);
+  box-shadow: inset 0 -1px 0 var(--o-accent);
+}
+html[data-theme='o'] .detail-title {
+  padding: 24px 0 8px;
+}
+html[data-theme='o'] .detail-title p {
+  color: var(--o-accent);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+}
+html[data-theme='o'] .detail-title h2 {
+  margin: 8px 0 12px;
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: clamp(34px, 4vw, 44px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+html[data-theme='o'] .detail-section {
+  margin-top: 0;
+  padding: 20px 0 22px;
+  border: 0;
+  border-top: 1px solid var(--o-line);
+  border-radius: 0;
+  background: transparent;
+}
+html[data-theme='o'] .detail-section h3 {
+  margin: 0 0 14px;
+  color: var(--o-dim);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+}
+html[data-theme='o'] .ability-list {
+  gap: 0;
+}
+html[data-theme='o'] .ability-list span {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-text-soft);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+html[data-theme='o'] .ability-list span:not(:last-child)::after {
+  content: '/';
+  margin: 0 12px;
+  color: var(--o-dim);
+}
+html[data-theme='o'] .moves-game-label,
+html[data-theme='o'] .evolution-section .evolution-game-label {
+  margin: 0 0 10px;
+  color: var(--o-dim);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .moves-list {
+  margin-top: 6px;
+  max-height: 300px;
+}
+html[data-theme='o'] .move-row {
+  grid-template-columns: 62px 22px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  transition: color 0.16s ease;
+}
+html[data-theme='o'] .move-row:hover {
+  background: transparent;
+}
+html[data-theme='o'] .app-shell .move-name {
+  color: var(--o-text-soft);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+html[data-theme='o'] .move-row:hover .move-name {
+  color: var(--o-text);
+}
+html[data-theme='o'] .move-power {
+  color: var(--o-dim);
+  font-size: 10px;
+  font-weight: 500;
+}
+html[data-theme='o'] .move-category-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--o-muted);
+}
+html[data-theme='o'] .move-category-icon svg {
+  width: 15px;
+  height: 15px;
+}
+html[data-theme='o'] .app-shell .move-row strong {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-dim);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Evolution line */
+html[data-theme='o'] .shared-era-section {
+  background: transparent;
+  border-color: transparent;
+  border-top: 1px solid var(--o-line);
+}
+html[data-theme='o'] .shared-era-section .evolution-era-picker {
+  gap: 10px;
+  color: var(--o-dim);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+}
+html[data-theme='o'] .shared-era-section .evolution-era-picker select {
+  min-height: 40px;
+  padding: 9px 30px 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--o-line);
+  border-radius: 0;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%239c988f' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 2px center;
+  color: var(--o-text);
+  font-size: 12px;
+  font-weight: 400;
+}
+html[data-theme='o'] .shared-era-section .evolution-era-picker select:hover {
+  border-color: var(--o-text-soft);
+  background-color: transparent;
+}
+html[data-theme='o'] .shared-era-section .evolution-era-picker select:focus-visible {
+  border-color: var(--o-accent);
+  box-shadow: none;
+}
+html[data-theme='o'] .evolution-section .evolution-tree {
+  gap: 10px;
+}
+html[data-theme='o'] .evolution-section .evolution-card,
+html[data-theme='o'] .detail-panel .evolution-section .regional-form-card,
+html[data-theme='o'] .detail-panel .evolution-section .mega-card,
+html[data-theme='o'] .detail-panel .evolution-section .gigantamax-card {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-text);
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+html[data-theme='o'] .evolution-section .evolution-card:hover,
+html[data-theme='o'] .detail-panel .evolution-section .regional-form-card:hover,
+html[data-theme='o'] .detail-panel .evolution-section .mega-card:hover,
+html[data-theme='o'] .detail-panel .evolution-section .gigantamax-card:hover {
+  background: var(--o-bg-soft);
+  border-color: var(--o-line);
+}
+html[data-theme='o'] .evolution-section .evolution-card.is-current,
+html[data-theme='o'] .evolution-section .evolution-tree-node.is-current > .evolution-card,
+html[data-theme='o'] .detail-panel .evolution-section .regional-form-card.is-current,
+html[data-theme='o'] .detail-panel .evolution-section .mega-card.is-current,
+html[data-theme='o'] .detail-panel .evolution-section .gigantamax-card.is-current {
+  padding-left: 10px;
+  border-color: var(--o-line);
+  background: var(--o-bg-soft);
+  box-shadow: inset 2px 0 0 var(--o-accent);
+}
+html[data-theme='o'] .evolution-section .evolution-card img {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+  opacity: 0.94;
+}
+html[data-theme='o'] .evolution-section .evolution-info strong {
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+html[data-theme='o'] .evolution-section .evolution-info small,
+html[data-theme='o'] .evolution-section .evolution-info .evolution-form {
+  color: var(--o-dim);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+html[data-theme='o'] .evolution-section .evolution-info .evolution-form {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-muted);
+  letter-spacing: 0.14em;
+}
+html[data-theme='o'] .evolution-section .current-form-label {
+  color: var(--o-accent) !important;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .evolution-section .current-dot {
+  background: var(--o-accent);
+}
+html[data-theme='o'] .evolution-section .evolution-children {
+  gap: 12px;
+  margin: 8px 0 0 8px;
+  padding-left: 14px;
+  border-left: 1px solid var(--o-line);
+}
+html[data-theme='o'] .evolution-section .regional-forms,
+html[data-theme='o'] .evolution-section .mega-evolutions {
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--o-line-soft);
+  border-radius: 0;
+  background: transparent;
+}
+html[data-theme='o'] .evolution-section .regional-forms > p,
+html[data-theme='o'] .evolution-section .mega-evolutions > p {
+  margin: 0 0 8px;
+  color: var(--o-dim);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+}
+html[data-theme='o'] .evolution-section .regional-form-badge,
+html[data-theme='o'] .evolution-section .mega-badge,
+html[data-theme='o'] .evolution-section .gigantamax-badge {
+  width: fit-content;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-muted) !important;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+}
+html[data-theme='o'] .evolution-section .evolution-empty,
+html[data-theme='o'] .evolution-section p {
+  color: var(--o-muted);
+  font-size: 11.5px;
+}
+
+/* Loading + errors */
+html[data-theme='o'] .loading-page {
+  min-height: 62vh;
+  color: var(--o-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+}
+html[data-theme='o'] .loading-progress {
+  color: var(--o-muted);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+html[data-theme='o'] .loader {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--o-line);
+  border-top-color: var(--o-accent);
+}
+html[data-theme='o'] .loading-error {
+  padding: 12px 14px;
+  border: 0;
+  border-left: 1px solid #c2907f;
+  border-radius: 0;
+  background: rgba(194, 144, 127, 0.06);
+  color: #dfb0a2;
+  font-size: 12.5px;
+}
+
+/* Mobile chrome */
+html[data-theme='o'] .bottom-nav {
+  height: 68px;
+  background: var(--o-bg);
+  border-top: 1px solid var(--o-line);
+}
+html[data-theme='o'] .app-shell .bottom-nav button {
+  border-radius: 0;
+  color: var(--o-muted);
+  font-weight: 500;
+}
+html[data-theme='o'] .bottom-nav button small {
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+html[data-theme='o'] .app-shell .bottom-nav button.active {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-text);
+  box-shadow: inset 0 1px 0 var(--o-accent);
+}
+html[data-theme='o'] .app-shell .bottom-nav button.active svg {
+  color: var(--o-text);
+}
+
+@media (max-width: 860px) {
+  html[data-theme='o'] .nav-item {
+    padding: 0 11px;
+  }
+  html[data-theme='o'] .theme-switch {
+    margin-left: 10px;
+  }
+}
+
+@media (max-width: 700px) {
+  html[data-theme='o'] .topbar {
+    padding: 12px 18px;
+  }
+  html[data-theme='o'] .theme-option {
+    width: 32px;
+    height: 32px;
+    font-size: 10px;
+  }
+  html[data-theme='o'] .app-main {
+    padding: 22px 18px 34px;
+  }
+  html[data-theme='o'] .dashboard-header h1 {
+    font-size: clamp(38px, 11vw, 46px);
+  }
+  html[data-theme='o'] .recent-grid {
+    gap: 0 22px;
+  }
+  html[data-theme='o'] .region-section {
+    margin-inline: 0;
+    margin-top: 36px;
+    border: 0;
+  }
+  html[data-theme='o'] .region-grid {
+    gap: 0 22px;
+  }
+  html[data-theme='o'] .pokemon-header {
+    gap: 10px;
+  }
+  html[data-theme='o'] .detail-panel {
+    width: 100%;
+    max-width: none;
+    padding: 18px 18px calc(32px + env(safe-area-inset-bottom));
+    border-left: 0;
+  }
+  html[data-theme='o'] .detail-hero {
+    height: 200px;
+  }
+  html[data-theme='o'] .detail-hero img {
+    width: 176px;
+    height: 176px;
+  }
+  html[data-theme='o'] .detail-close {
+    top: 14px;
+    right: 14px;
+  }
+  html[data-theme='o'] .detail-title h2 {
+    font-size: 34px;
+  }
+  html[data-theme='o'] .move-row {
+    grid-template-columns: 52px 20px minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+  html[data-theme='o'] .app-shell .move-row strong {
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+  html[data-theme='o'] .quick-stats div {
+    padding-left: 7px;
+  }
+}
+
+@media (max-width: 430px) {
+  html[data-theme='o'] .dashboard-header h1 {
+    font-size: 34px;
+  }
+  html[data-theme='o'] .section-heading h2 {
+    font-size: 25px;
+  }
+  html[data-theme='o'] .header-filter {
+    width: 100%;
+    margin-left: 0;
+  }
+  html[data-theme='o'] .app-shell .move-row strong {
+    white-space: nowrap;
+  }
 }
