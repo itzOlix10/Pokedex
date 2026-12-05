@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed,
 export interface SelectOption {
   value: string;
   label: string;
+  icon?: string;
 }
 
 @Component({
@@ -20,7 +21,12 @@ export interface SelectOption {
       (click)="toggle()"
       (keydown)="onKeydown($event)"
     >
-      <span class="dropdown-value">{{ selectedLabel() }}</span>
+      <span class="dropdown-value">
+        @if (selectedIcon(); as icon) {
+          <img class="dropdown-option-icon" [src]="icon" alt="" aria-hidden="true" />
+        }
+        {{ selectedLabel() }}
+      </span>
       <span class="dropdown-caret" aria-hidden="true"></span>
     </button>
     @if (open()) {
@@ -34,6 +40,9 @@ export interface SelectOption {
             (mouseenter)="activeValue.set(option.value)"
             (click)="choose(option.value)"
           >
+            @if (option.icon) {
+              <img class="dropdown-option-icon" [src]="option.icon" alt="" aria-hidden="true" />
+            }
             {{ option.label }}
           </li>
         }
@@ -74,10 +83,19 @@ export interface SelectOption {
         outline-offset: 2px;
       }
       .dropdown-value {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+      .dropdown-option-icon {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+        border-radius: 50%;
       }
       .dropdown-caret {
         width: 7px;
@@ -113,6 +131,9 @@ export interface SelectOption {
         bottom: calc(100% + 6px);
       }
       .dropdown-list li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         padding: 8px 10px;
         border-radius: 8px;
         color: #cbd7e6;
@@ -145,6 +166,9 @@ export class DropdownSelect {
   readonly dropUp = signal(false);
   readonly selectedLabel = computed(
     () => this.options().find((option) => option.value === this.value())?.label ?? this.value(),
+  );
+  readonly selectedIcon = computed(
+    () => this.options().find((option) => option.value === this.value())?.icon ?? '',
   );
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

@@ -365,7 +365,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
             <h2>{{ pokemon.name }}</h2>
             <div class="type-row">
               @for (type of pokemon.types; track type) {
-                <app-type-badge [type]="type" />
+                <app-type-badge [type]="type" [size]="26" />
               }
             </div>
           </div>
@@ -521,7 +521,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
               <div class="moves-list">
                 @for (move of moves(); track move.name) {
                   <div class="move-row">
-                    <span class="move-type">@if (move.type) { <app-type-badge [type]="move.type" /> }</span>
+                    <span class="move-type">@if (move.type) { <app-type-badge [type]="move.type" [size]="16" /> }</span>
                     <span class="move-category-slot">
                       @if (move.category; as category) {
                         <span class="move-category-icon" role="img" [attr.aria-label]="moveCategoryLabel(category)">
@@ -943,7 +943,7 @@ export class SerebiiTable {
   availableTypes = computed(() => [...new Set(this.pokemonList().flatMap((pokemon) => pokemon.types))].sort());
   typeOptions = computed<SelectOption[]>(() => [
     { value: 'All', label: 'Wszystkie' },
-    ...this.availableTypes().map((type) => ({ value: type, label: type })),
+    ...this.availableTypes().map((type) => ({ value: type, label: type, icon: `/${type.toLowerCase()}.svg` })),
   ]);
   eraOptions = computed<SelectOption[]>(() => {
     if (this.evolutionEras().length) {

@@ -1,23 +1,43 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 @Component({
   selector: 'app-type-badge',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span class="type-pill" [class]="'t-' + type().toLowerCase()">{{ type() }}</span>`,
+  template: `
+    <span class="type-pill" [class]="'t-' + type().toLowerCase()" [attr.title]="type()">
+      @if (type() && failedFor() !== iconPath()) {
+        <img
+          class="type-icon"
+          [src]="iconPath()"
+          [alt]="type()"
+          [style.width.px]="size()"
+          [style.height.px]="size()"
+          (error)="failedFor.set(iconPath())"
+        />
+      } @else {
+        <span class="type-text">{{ type() }}</span>
+      }
+    </span>
+  `,
   styles: [
     `
       :host {
-        display: inline-block;
+        display: inline-flex;
+        flex: 0 0 auto;
       }
       .type-pill {
         display: inline-flex;
         align-items: center;
-        min-height: 23px;
-        padding: 3px 9px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        background: rgba(255, 255, 255, 0.04);
+        justify-content: center;
+        line-height: 0;
+      }
+      .type-icon {
+        display: block;
+        border-radius: 50%;
+        object-fit: contain;
+      }
+      .type-text {
         color: #cbd7e6;
         font-size: 10px;
         font-weight: 800;
@@ -83,4 +103,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 })
 export class TypeBadge {
   type = input<string>('');
+  size = input(20);
+  failedFor = signal('');
+  iconPath = computed(() => `/${this.type().toLowerCase()}.svg`);
 }

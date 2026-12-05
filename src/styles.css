@@ -251,7 +251,7 @@ body {
 }
 .move-row {
   display: grid;
-  grid-template-columns: 56px 26px minmax(0, 1fr) auto auto;
+  grid-template-columns: 18px 20px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
@@ -274,9 +274,6 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-}
-.move-type app-type-badge {
-  transform: scale(0.76);
 }
 .move-name {
   min-width: 0;
@@ -622,11 +619,6 @@ html[data-theme='t'] .empty-state {
 html[data-theme='t'] .app-shell .empty-state span,
 html[data-theme='t'] .app-shell .empty-state p {
   color: var(--t-muted);
-}
-html[data-theme='t'] .type-pill {
-  background: rgba(255, 255, 255, 0.055);
-  border-color: transparent;
-  border-radius: 4px;
 }
 html[data-theme='t'] .detail-backdrop {
   background: rgba(15, 15, 15, 0.66);
@@ -1651,7 +1643,7 @@ html[data-theme='o'] .moves-list {
   max-height: 300px;
 }
 html[data-theme='o'] .move-row {
-  grid-template-columns: 62px 22px minmax(0, 1fr) auto auto;
+  grid-template-columns: 18px 18px minmax(0, 1fr) auto auto;
   gap: 8px;
   padding: 9px 0;
   border-bottom: 1px solid var(--o-line-soft);
@@ -1947,7 +1939,7 @@ html[data-theme='o'] .app-shell .bottom-nav button.active svg {
     font-size: 34px;
   }
   html[data-theme='o'] .move-row {
-    grid-template-columns: 52px 20px minmax(0, 1fr) auto auto;
+    grid-template-columns: 16px 18px minmax(0, 1fr) auto auto;
     gap: 6px;
   }
   html[data-theme='o'] .app-shell .move-row strong {
