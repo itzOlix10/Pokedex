@@ -1,9 +1,10 @@
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { GameOption, RegionGroup } from './pokedex.model';
 
 @Component({
   selector: 'app-region-selector',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="region-grid">
       @for (region of regions(); track region.name) {

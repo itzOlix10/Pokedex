@@ -1,8 +1,9 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 @Component({
   selector: 'app-type-badge',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<span class="type-pill" [class]="'t-' + type().toLowerCase()">{{ type() }}</span>`,
   styles: [
     `

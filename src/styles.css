@@ -185,6 +185,55 @@ body {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+/* Base stats live in the detail panel only on mobile, where list cards drop them. */
+.detail-stats {
+  display: none;
+}
+.detail-stats .stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.detail-stats .stat-cell {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  background: #1c222b;
+}
+.detail-stats .stat-label {
+  color: #98a2ad;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.detail-stats .stat-value {
+  color: #edf4fc;
+  font-size: 17px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.detail-stats .stat-bar {
+  display: block;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.detail-stats .stat-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #8dbfff;
+}
+@media (max-width: 700px) {
+  .detail-stats {
+    display: block;
+  }
+}
 .moves-game-label {
   margin: 0 0 9px;
   color: #aab8cb;
@@ -270,13 +319,12 @@ body {
   font-weight: 600;
 }
 .evolution-section .evolution-era-picker { display: grid; gap: 6px; margin-bottom: 10px; color: #aab8cb; font-size: 10px; }
-.evolution-section .evolution-era-picker select { width: 100%; padding: 8px 9px; border: 1px solid rgba(170,184,203,.2); border-radius: 10px; background: #1c222b; color: #e8eef6; font: inherit; }
 .shared-era-section { border-color: rgba(255,255,255,.1); background: #1b212a; }
 .shared-era-section .evolution-era-picker { display: grid; gap: 7px; color: #9dc8ff; font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
-.shared-era-section .evolution-era-picker select { width: 100%; min-height: 42px; appearance: none; padding: 10px 38px 10px 12px; border: 1px solid rgba(141,191,255,.32); border-radius: 12px; outline: none; background-color: #1c222b; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%239dc8ff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; color: #f0f5fc; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
-.shared-era-section .evolution-era-picker select:hover { border-color: rgba(141,191,255,.62); background-color: #232a34; }
-.shared-era-section .evolution-era-picker select:focus-visible { border-color: #8dbfff; box-shadow: 0 0 0 3px rgba(141,191,255,.18); }
-.shared-era-section .evolution-era-picker option { background: #171c24; color: #f0f5fc; }
+.shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger { min-height: 42px; padding: 10px 12px; border: 1px solid rgba(141,191,255,.32); border-radius: 12px; background: #1c222b; color: #f0f5fc; font-size: 12px; font-weight: 600; }
+.shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger:hover { border-color: rgba(141,191,255,.62); background: #232a34; }
+.shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger:focus-visible { border-color: #8dbfff; box-shadow: 0 0 0 3px rgba(141,191,255,.18); outline: none; }
+.shared-era-section .evolution-era-picker app-dropdown-select .dropdown-caret { border-color: #9dc8ff; }
 .evolution-section .evolution-game-label { margin: 0 0 8px; color: #aab8cb; font-size: 10px; }
 .evolution-section .evolution-tree { display: grid; gap: 8px; }
 .evolution-section .evolution-tree-node { min-width: 0; }
@@ -405,7 +453,6 @@ html[data-theme='t'] .theme-option.active {
   background: var(--t-raised);
   color: var(--t-text);
 }
-html[data-theme='t'] .dashboard-header h1,
 html[data-theme='t'] .section-heading h2 {
   color: var(--t-text);
   font-weight: 600;
@@ -523,8 +570,7 @@ html[data-theme='t'] .app-shell .search-box span,
 html[data-theme='t'] .app-shell .filter-box > span {
   color: var(--t-muted);
 }
-html[data-theme='t'] .app-shell .search-box input,
-html[data-theme='t'] .app-shell .filter-box select {
+html[data-theme='t'] .app-shell .search-box input {
   background-color: transparent;
   color: var(--t-text);
 }
@@ -642,6 +688,23 @@ html[data-theme='t'] .detail-section {
 html[data-theme='t'] .detail-section h3 {
   color: var(--t-dim);
 }
+html[data-theme='t'] .detail-stats .stat-cell {
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-theme='t'] .detail-stats .stat-label {
+  color: var(--t-dim);
+}
+html[data-theme='t'] .detail-stats .stat-value {
+  color: var(--t-text);
+}
+html[data-theme='t'] .detail-stats .stat-bar {
+  background: rgba(255, 255, 255, 0.08);
+}
+html[data-theme='t'] .detail-stats .stat-bar i {
+  background: var(--t-blue);
+}
 html[data-theme='t'] .move-row {
   border-radius: 6px;
 }
@@ -665,10 +728,38 @@ html[data-theme='t'] .shared-era-section {
 html[data-theme='t'] .shared-era-section .evolution-era-picker {
   color: var(--t-dim);
 }
-html[data-theme='t'] .shared-era-section .evolution-era-picker select {
-  background-color: var(--t-surface);
-  border-color: transparent;
+html[data-theme='t'] .app-shell .filter-box app-dropdown-select .dropdown-trigger,
+html[data-theme='t'] .shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger {
+  background: transparent;
+  border: 0;
   border-radius: 6px;
+  color: var(--t-text);
+}
+html[data-theme='t'] .shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger {
+  background: var(--t-surface);
+}
+html[data-theme='t'] app-dropdown-select .dropdown-caret {
+  border-color: var(--t-muted);
+}
+html[data-theme='t'] app-dropdown-select .dropdown-list {
+  padding: 6px;
+  border-color: rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background: var(--t-raised);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+html[data-theme='t'] .dropdown-select .dropdown-list li {
+  border-radius: 4px;
+  color: var(--t-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+html[data-theme='t'] .dropdown-select .dropdown-list li.is-active {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--t-text);
+}
+html[data-theme='t'] .dropdown-select .dropdown-list li.is-selected {
+  background: rgba(255, 255, 255, 0.05);
   color: var(--t-text);
 }
 html[data-theme='t'] .evolution-section .evolution-game-label,
@@ -764,7 +855,7 @@ html[data-theme='o'] {
   --o-line: rgba(236, 233, 226, 0.1);
   --o-line-soft: rgba(236, 233, 226, 0.055);
   --o-accent: #a8bccb;
-  --o-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --o-serif: 'Newsreader', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
   --o-sans: 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 html[data-theme='o'] body {
@@ -912,21 +1003,6 @@ html[data-theme='o'] .theme-option.active {
 /* Page rhythm */
 html[data-theme='o'] .app-main {
   padding: clamp(28px, 4vw, 52px) clamp(20px, 5vw, 72px) 72px;
-}
-html[data-theme='o'] .dashboard-header {
-  align-items: flex-end;
-  margin-bottom: 34px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--o-line);
-}
-html[data-theme='o'] .dashboard-header h1 {
-  margin: 0;
-  color: var(--o-text);
-  font-family: var(--o-serif);
-  font-size: clamp(40px, 5.6vw, 66px);
-  font-weight: 400;
-  line-height: 0.98;
-  letter-spacing: -0.015em;
 }
 html[data-theme='o'] .eyebrow {
   margin: 0 0 12px;
@@ -1207,25 +1283,64 @@ html[data-theme='o'] .filter-box:focus-within {
   border-color: var(--o-accent);
   box-shadow: none;
 }
+html[data-theme='o'] .search-clear {
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--o-dim);
+  font-size: 16px;
+  font-weight: 400;
+  transition: color 0.15s ease;
+}
+html[data-theme='o'] .search-clear:hover {
+  background: transparent;
+  color: var(--o-text);
+}
 html[data-theme='o'] .filter-box {
   gap: 10px;
 }
-html[data-theme='o'] .app-shell .filter-box select {
+html[data-theme='o'] .app-shell .filter-box app-dropdown-select .dropdown-trigger {
   height: 30px;
-  padding: 0 24px 0 0;
+  padding: 0 18px 0 0;
   border: 0;
   border-radius: 0;
-  background-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%239c988f' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: right 2px center;
+  background: transparent;
   color: var(--o-text);
   font-size: 11.5px;
   font-weight: 500;
 }
-html[data-theme='o'] .filter-box option,
-html[data-theme='o'] .shared-era-section .evolution-era-picker option {
-  background: var(--o-bg-soft);
+html[data-theme='o'] .app-shell .filter-box app-dropdown-select .dropdown-trigger:hover {
+  background: transparent;
   color: var(--o-text);
+}
+html[data-theme='o'] app-dropdown-select .dropdown-caret {
+  border-color: #9c988f;
+}
+html[data-theme='o'] app-dropdown-select .dropdown-list {
+  top: calc(100% + 3px);
+  padding: 4px 0;
+  max-height: 300px;
+  border: 1px solid var(--o-line);
+  border-radius: 0;
+  background: var(--o-bg-soft);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+}
+html[data-theme='o'] .dropdown-select .dropdown-list li {
+  padding: 10px 12px;
+  border-radius: 0;
+  color: var(--o-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+html[data-theme='o'] .dropdown-select .dropdown-list li.is-active {
+  background: rgba(236, 233, 226, 0.05);
+  color: var(--o-text);
+}
+html[data-theme='o'] .dropdown-select .dropdown-list li.is-selected {
+  color: var(--o-text);
+  box-shadow: inset 2px 0 0 var(--o-accent);
 }
 
 /* Pokédex index rows */
@@ -1476,6 +1591,35 @@ html[data-theme='o'] .detail-section h3 {
   font-weight: 500;
   letter-spacing: 0.24em;
 }
+html[data-theme='o'] .detail-stats .stat-cell {
+  padding: 4px 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+html[data-theme='o'] .detail-stats .stat-label {
+  color: var(--o-dim);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+}
+html[data-theme='o'] .detail-stats .stat-value {
+  color: var(--o-text);
+  font-family: var(--o-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+html[data-theme='o'] .detail-stats .stat-bar {
+  height: 1px;
+  border-radius: 0;
+  background: var(--o-line-soft);
+}
+html[data-theme='o'] .detail-stats .stat-bar i {
+  border-radius: 0;
+  background: var(--o-accent);
+}
 html[data-theme='o'] .ability-list {
   gap: 0;
 }
@@ -1563,24 +1707,22 @@ html[data-theme='o'] .shared-era-section .evolution-era-picker {
   font-weight: 500;
   letter-spacing: 0.22em;
 }
-html[data-theme='o'] .shared-era-section .evolution-era-picker select {
+html[data-theme='o'] .shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger {
   min-height: 40px;
-  padding: 9px 30px 9px 0;
+  padding: 9px 18px 9px 0;
   border: 0;
   border-bottom: 1px solid var(--o-line);
   border-radius: 0;
-  background-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%239c988f' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: right 2px center;
+  background: transparent;
   color: var(--o-text);
   font-size: 12px;
   font-weight: 400;
 }
-html[data-theme='o'] .shared-era-section .evolution-era-picker select:hover {
+html[data-theme='o'] .shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger:hover {
   border-color: var(--o-text-soft);
-  background-color: transparent;
+  background: transparent;
 }
-html[data-theme='o'] .shared-era-section .evolution-era-picker select:focus-visible {
+html[data-theme='o'] .shared-era-section .evolution-era-picker app-dropdown-select .dropdown-trigger:focus-visible {
   border-color: var(--o-accent);
   box-shadow: none;
 }
@@ -1770,9 +1912,6 @@ html[data-theme='o'] .app-shell .bottom-nav button.active svg {
   html[data-theme='o'] .app-main {
     padding: 22px 18px 34px;
   }
-  html[data-theme='o'] .dashboard-header h1 {
-    font-size: clamp(38px, 11vw, 46px);
-  }
   html[data-theme='o'] .recent-grid {
     gap: 0 22px;
   }
@@ -1821,9 +1960,6 @@ html[data-theme='o'] .app-shell .bottom-nav button.active svg {
 }
 
 @media (max-width: 430px) {
-  html[data-theme='o'] .dashboard-header h1 {
-    font-size: 34px;
-  }
   html[data-theme='o'] .section-heading h2 {
     font-size: 25px;
   }
@@ -1833,5 +1969,181 @@ html[data-theme='o'] .app-shell .bottom-nav button.active svg {
   }
   html[data-theme='o'] .app-shell .move-row strong {
     white-space: nowrap;
+  }
+}
+
+/* Motyw O — ruch: wejście widoków, odsłanianie panelu szczegółów, listy */
+@keyframes o-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes o-rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes o-panel-in {
+  from { opacity: 0; transform: translateX(42px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes o-sprite-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes o-list-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Widok — delikatne wejście przy zmianie sekcji.
+   Nie animujemy app-serebii-table ani .pokemon-view: transform na przodku
+   unieruchamia position: fixed panelu szczegółów względem treści. */
+html[data-theme='o'] .app-main > section,
+html[data-theme='o'] .app-main > .loading-page {
+  animation: o-rise-in 0.42s cubic-bezier(0.22, 0.68, 0.24, 1) backwards;
+}
+html[data-theme='o'] .app-main > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+html[data-theme='o'] .app-main > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+html[data-theme='o'] .app-main > :nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+/* Zawartość listy Pokémonów wjeżdża niezależnie od panelu szczegółów */
+html[data-theme='o'] .pokemon-header,
+html[data-theme='o'] .filter-bar,
+html[data-theme='o'] .pokemon-grid {
+  animation: o-list-in 0.4s cubic-bezier(0.22, 0.68, 0.24, 1) backwards;
+}
+html[data-theme='o'] .filter-bar {
+  animation-delay: 0.05s;
+}
+html[data-theme='o'] .pokemon-grid {
+  animation-delay: 0.1s;
+}
+
+/* Karty indeksu — kolejne wiersze wchodzą jeden po drugim */
+html[data-theme='o'] .recent-card,
+html[data-theme='o'] .region-card,
+html[data-theme='o'] .pokemon-card {
+  animation: o-list-in 0.4s cubic-bezier(0.22, 0.68, 0.24, 1) backwards;
+}
+html[data-theme='o'] .recent-card:nth-child(2),
+html[data-theme='o'] .region-card:nth-child(2),
+html[data-theme='o'] .pokemon-card:nth-child(2) {
+  animation-delay: 0.04s;
+}
+html[data-theme='o'] .recent-card:nth-child(3),
+html[data-theme='o'] .region-card:nth-child(3),
+html[data-theme='o'] .pokemon-card:nth-child(3) {
+  animation-delay: 0.08s;
+}
+html[data-theme='o'] .recent-card:nth-child(4),
+html[data-theme='o'] .region-card:nth-child(4),
+html[data-theme='o'] .pokemon-card:nth-child(4) {
+  animation-delay: 0.12s;
+}
+html[data-theme='o'] .recent-card:nth-child(5),
+html[data-theme='o'] .region-card:nth-child(5),
+html[data-theme='o'] .pokemon-card:nth-child(5) {
+  animation-delay: 0.16s;
+}
+html[data-theme='o'] .recent-card:nth-child(n + 6),
+html[data-theme='o'] .region-card:nth-child(n + 6),
+html[data-theme='o'] .pokemon-card:nth-child(n + 6) {
+  animation-delay: 0.2s;
+}
+html[data-theme='o'] .region-card .starter-row img {
+  transition: transform 0.4s cubic-bezier(0.22, 0.68, 0.24, 1);
+}
+html[data-theme='o'] .region-card:hover .starter-row img {
+  transform: translateY(-3px);
+}
+
+/* Panel szczegółów — tło rozjaśnia się, kolumna wjeżdża z prawej */
+html[data-theme='o'] .detail-backdrop {
+  animation: o-fade-in 0.32s ease-out backwards;
+}
+html[data-theme='o'] .detail-panel {
+  animation: o-panel-in 0.52s cubic-bezier(0.22, 0.68, 0.24, 1) backwards;
+}
+html[data-theme='o'] .detail-close {
+  animation: o-fade-in 0.4s ease 0.12s backwards;
+}
+html[data-theme='o'] .detail-hero {
+  animation: o-sprite-in 0.55s cubic-bezier(0.22, 0.68, 0.24, 1) 0.08s backwards;
+}
+html[data-theme='o'] .detail-hero img {
+  animation: o-sprite-in 0.6s cubic-bezier(0.22, 0.68, 0.24, 1) 0.16s backwards;
+}
+html[data-theme='o'] .detail-title {
+  animation: o-rise-in 0.45s cubic-bezier(0.22, 0.68, 0.24, 1) 0.12s backwards;
+}
+html[data-theme='o'] .detail-panel > .detail-section {
+  animation: o-rise-in 0.45s cubic-bezier(0.22, 0.68, 0.24, 1) backwards;
+}
+html[data-theme='o'] .detail-panel > .detail-section:nth-of-type(1) {
+  animation-delay: 0.18s;
+}
+html[data-theme='o'] .detail-panel > .detail-section:nth-of-type(2) {
+  animation-delay: 0.24s;
+}
+html[data-theme='o'] .detail-panel > .detail-section:nth-of-type(3) {
+  animation-delay: 0.3s;
+}
+html[data-theme='o'] .detail-panel > .detail-section:nth-of-type(4) {
+  animation-delay: 0.36s;
+}
+html[data-theme='o'] .detail-panel > .detail-section:nth-of-type(n + 5) {
+  animation-delay: 0.4s;
+}
+
+/* Ataki i linia ewolucji — miękkie odsłanianie wierszy */
+html[data-theme='o'] .move-row,
+html[data-theme='o'] .evolution-section .evolution-card {
+  animation: o-list-in 0.35s ease backwards;
+}
+html[data-theme='o'] .move-row:nth-child(2) {
+  animation-delay: 0.03s;
+}
+html[data-theme='o'] .move-row:nth-child(3) {
+  animation-delay: 0.06s;
+}
+html[data-theme='o'] .move-row:nth-child(4) {
+  animation-delay: 0.09s;
+}
+html[data-theme='o'] .move-row:nth-child(5) {
+  animation-delay: 0.12s;
+}
+html[data-theme='o'] .move-row:nth-child(6) {
+  animation-delay: 0.15s;
+}
+html[data-theme='o'] .move-row:nth-child(n + 7) {
+  animation-delay: 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='o'] .app-main > *,
+  html[data-theme='o'] .recent-card,
+  html[data-theme='o'] .region-card,
+  html[data-theme='o'] .pokemon-card,
+  html[data-theme='o'] .detail-backdrop,
+  html[data-theme='o'] .detail-panel,
+  html[data-theme='o'] .detail-close,
+  html[data-theme='o'] .detail-hero,
+  html[data-theme='o'] .detail-hero img,
+  html[data-theme='o'] .detail-title,
+  html[data-theme='o'] .detail-panel > .detail-section,
+  html[data-theme='o'] .move-row,
+  html[data-theme='o'] .evolution-section .evolution-card {
+    animation: none;
+  }
+  html[data-theme='o'] .region-card .starter-row img {
+    transition: none;
+  }
+  html[data-theme='o'] .region-card:hover .starter-row img {
+    transform: none;
   }
 }

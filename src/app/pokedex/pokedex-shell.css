@@ -190,22 +190,10 @@
   padding: 26px clamp(18px, 3vw, 44px) 48px;
 }
 
-.dashboard-header,
 .section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.dashboard-header {
-  margin-bottom: 22px;
-}
-
-.dashboard-header h1 {
-  margin: 3px 0 0;
-  font-size: clamp(30px, 4vw, 40px);
-  line-height: 1.05;
-  letter-spacing: -1.8px;
 }
 
 .eyebrow {
@@ -457,9 +445,5 @@
 @media (max-width: 430px) {
   .section-heading .text-button {
     display: none;
-  }
-
-  .dashboard-header h1 {
-    font-size: 30px;
   }
 }

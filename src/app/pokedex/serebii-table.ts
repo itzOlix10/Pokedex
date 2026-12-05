@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { GameOption, PokemonEntry } from './pokedex.model';
+import { DropdownSelect, SelectOption } from './dropdown-select';
 import { TypeBadge } from './type-badge';
 
 type MoveCategory = 'physical' | 'special' | 'status';
@@ -229,7 +230,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
 @Component({
   selector: 'app-serebii-table',
   standalone: true,
-  imports: [TypeBadge, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TypeBadge, NgTemplateOutlet, DropdownSelect],
   template: `
     <div class="pokemon-view">
       @if (!detailsOnly()) {
@@ -241,26 +243,36 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           <p>Pokédex</p>
           <h1>{{ game().label }}</h1>
         </div>
-        <label class="filter-box header-filter">
+        <div class="filter-box header-filter">
           <span>Typ</span>
-          <select [value]="selectedType()" (change)="selectedType.set($any($event.target).value)">
-            <option value="All">Wszystkie</option>
-            @for (type of availableTypes(); track type) {
-              <option [value]="type">{{ type }}</option>
-            }
-          </select>
-        </label>
+          <app-dropdown-select
+            [options]="typeOptions()"
+            [value]="selectedType()"
+            ariaLabel="Filtr typu"
+            (valueChange)="selectedType.set($event)"
+          />
+        </div>
       </header>
 
       <section class="filter-bar" aria-label="Wyszukiwarka">
         <label class="search-box"
           ><span>⌕</span
           ><input
+            #searchInput
             type="search"
             placeholder="Szukaj według nazwy lub numeru"
             [value]="search()"
             (input)="search.set($any($event.target).value)"
-        /></label>
+          />
+          @if (search()) {
+            <button
+              type="button"
+              class="search-clear"
+              title="Wyczyść"
+              aria-label="Wyczyść wyszukiwanie"
+              (click)="clearSearch(searchInput)"
+            >×</button>
+          }</label>
       </section>
 
       <section class="pokemon-grid" aria-label="Lista Pokémonów">
@@ -357,6 +369,41 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
               }
             </div>
           </div>
+          <section class="detail-section detail-stats">
+            <h3>Statystyki bazowe</h3>
+            <div class="stat-grid">
+              <div class="stat-cell">
+                <span class="stat-label">HP</span>
+                <strong class="stat-value">{{ pokemon.hp }}</strong>
+                <span class="stat-bar"><i [style.width.%]="statPercent(pokemon.hp)"></i></span>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-label">Atak</span>
+                <strong class="stat-value">{{ pokemon.atk }}</strong>
+                <span class="stat-bar"><i [style.width.%]="statPercent(pokemon.atk)"></i></span>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-label">Obrona</span>
+                <strong class="stat-value">{{ pokemon.def }}</strong>
+                <span class="stat-bar"><i [style.width.%]="statPercent(pokemon.def)"></i></span>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-label">Sp. Atak</span>
+                <strong class="stat-value">{{ pokemon.spAtk }}</strong>
+                <span class="stat-bar"><i [style.width.%]="statPercent(pokemon.spAtk)"></i></span>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-label">Sp. Obrona</span>
+                <strong class="stat-value">{{ pokemon.spDef }}</strong>
+                <span class="stat-bar"><i [style.width.%]="statPercent(pokemon.spDef)"></i></span>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-label">Szybkość</span>
+                <strong class="stat-value">{{ pokemon.spd }}</strong>
+                <span class="stat-bar"><i [style.width.%]="statPercent(pokemon.spd)"></i></span>
+              </div>
+            </div>
+          </section>
           <section class="detail-section">
             <h3>Umiejętności</h3>
             <div class="ability-list">
@@ -367,20 +414,15 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           </section>
           @if (requiresGameChoice() && (evolutionEras().length || moveEras().length)) {
             <section class="detail-section shared-era-section">
-              <label class="evolution-era-picker">
+              <div class="evolution-era-picker">
                 <span>Zakres generacji</span>
-                <select [value]="sharedEraValue()" (change)="selectSharedEra($any($event.target).value)">
-                  @if (evolutionEras().length) {
-                    @for (era of evolutionEras(); track era.id) {
-                      <option [value]="era.id" [selected]="sharedEraValue() === era.id">{{ era.label }}</option>
-                    }
-                  } @else {
-                    @for (era of moveEras(); track era.id) {
-                      <option [value]="'move:' + era.id" [selected]="sharedEraValue() === 'move:' + era.id">{{ era.label }}</option>
-                    }
-                  }
-                </select>
-              </label>
+                <app-dropdown-select
+                  [options]="eraOptions()"
+                  [value]="sharedEraValue()"
+                  ariaLabel="Zakres generacji"
+                  (valueChange)="selectSharedEra($event)"
+                />
+              </div>
             </section>
           }
           <section class="detail-section evolution-section">
@@ -591,7 +633,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         font-size: 20px;
       }
       .search-box input {
-        width: 100%;
+        flex: 1;
+        min-width: 0;
         border: 0;
         outline: 0;
         background: transparent;
@@ -600,6 +643,34 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       }
       .search-box input::placeholder {
         color: #7d8ca1;
+      }
+      .search-box input::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      .search-clear {
+        flex: 0 0 auto;
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(170, 184, 203, 0.12);
+        color: #aab8cb;
+        font-size: 15px;
+        line-height: 1;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .search-clear:hover {
+        background: rgba(170, 184, 203, 0.22);
+        color: #edf4fc;
+      }
+      .search-clear:focus-visible {
+        outline: 2px solid #8dbfff;
+        outline-offset: 2px;
       }
       .search-box:focus-within,
       .filter-box:focus-within {
@@ -614,22 +685,9 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         color: #aab8cb;
         font-size: 11px;
       }
-      .filter-box select {
+      .filter-box app-dropdown-select {
         flex: 1;
-        height: 36px;
-        border: 0;
-        outline: 0;
-        border-radius: 10px;
-        appearance: none;
-        background-color: #1c222b;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%238dbfff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 9px center;
-        color: #edf4fc;
-        padding: 0 26px 0 10px;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
+        min-width: 0;
       }
       .pokemon-grid {
         display: flex;
@@ -639,6 +697,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       .pokemon-card {
         min-width: 0;
         min-height: 0;
+        content-visibility: auto;
+        contain-intrinsic-size: auto 87px;
         border: 1px solid rgba(170, 184, 203, 0.07);
         border-radius: 14px;
         background: #171c24;
@@ -797,6 +857,10 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         }
         .ev-yield-inline { grid-column: 4; }
         .card-data { grid-column: 5; }
+        .quick-stats {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          gap: 4px;
+        }
       }
       @media (max-width: 700px) {
         .pokemon-header {
@@ -877,6 +941,16 @@ export class SerebiiTable {
   selectedType = signal('All');
   favoriteIdSet = computed(() => new Set(this.favoriteIds()));
   availableTypes = computed(() => [...new Set(this.pokemonList().flatMap((pokemon) => pokemon.types))].sort());
+  typeOptions = computed<SelectOption[]>(() => [
+    { value: 'All', label: 'Wszystkie' },
+    ...this.availableTypes().map((type) => ({ value: type, label: type })),
+  ]);
+  eraOptions = computed<SelectOption[]>(() => {
+    if (this.evolutionEras().length) {
+      return this.evolutionEras().map((era) => ({ value: era.id, label: era.label }));
+    }
+    return this.moveEras().map((era) => ({ value: `move:${era.id}`, label: era.label }));
+  });
   filteredPokemon = computed(() => {
     const query = this.search().trim().toLowerCase();
     const type = this.selectedType();
@@ -1625,6 +1699,15 @@ export class SerebiiTable {
       Atak: 'Atk', Obrona: 'Def', 'Atak spec.': 'SpA', 'Obrona spec.': 'SpD', 'Szybkość': 'Spe',
     };
     return labels[stat] ?? stat;
+  }
+
+  statPercent(value: number): number {
+    return Math.max(0, Math.min(100, Math.round((value / 180) * 100)));
+  }
+
+  clearSearch(input: HTMLInputElement): void {
+    this.search.set('');
+    input.focus();
   }
 
   openDetails(pokemon: PokemonEntry): void {

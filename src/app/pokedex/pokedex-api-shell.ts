@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { GameOption, PokemonEntry, RegionGroup } from './pokedex.model';
 import { RegionSelector } from './region-selector';
 import { SerebiiTable } from './serebii-table';
@@ -58,12 +58,14 @@ const GAME_DEX: Record<string, DexConfig> = {
 const REGIONAL_FORMS = ['alola', 'galar', 'hisui', 'paldea'];
 
 const pokemonCache = new Map<string, PokemonEntry>();
+const pokedexEntriesCache = new Map<string, { entry_number: number; name: string }[]>();
 let regionalPokemonNames: Promise<string[]> | null = null;
 let pokemonSpeciesIds: Promise<Map<string, number>> | null = null;
 
 @Component({
   selector: 'app-pokedex-shell',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RegionSelector, SerebiiTable],
   templateUrl: './pokedex-shell.html',
   styleUrl: './pokedex-shell.css',
@@ -118,8 +120,12 @@ export class PokedexShell {
 
   recordRecentlyViewed(pokemon: PokemonEntry): void {
     const id = this.pokemonId(pokemon);
+    const numericId = Number(id);
     // Historia jest wspólna dla wszystkich gier, więc trzyma numer narodowy.
-    const entry = /^\d+$/.test(id) ? { ...pokemon, dex: this.dexLabel(Number(id)) } : pokemon;
+    // Formy alternatywne (Mega, Gigantamax itd.) mają w PokeAPI id >= 10000, a ich
+    // wpis niesie już numer gatunku — nie nadpisujemy go numerem formy.
+    const isAlternateForm = Number.isInteger(numericId) && numericId >= 10000;
+    const entry = /^\d+$/.test(id) && !isAlternateForm ? { ...pokemon, dex: this.dexLabel(numericId) } : pokemon;
     const updated = [entry, ...this.recentPokemon().filter((item) => this.pokemonId(item) !== id)].slice(0, 20);
     this.recentPokemon.set(updated);
     if (this.recentListOnly()) this.pokemonList.set(updated);
@@ -639,6 +645,9 @@ export class PokedexShell {
   ): Promise<{ entry_number: number; name: string }[]> {
     const config = GAME_DEX[gameId];
     if (!config) throw new Error('Unknown Pokédex');
+    // Reopening the same game should not hit the network again for its entry list.
+    const cachedEntries = pokedexEntriesCache.get(gameId);
+    if (cachedEntries) return cachedEntries;
 
     for (const slug of config.slugs) {
       const data = await this.fetchJson<{ pokemon_entries: PokedexEntry[] }>(
@@ -649,7 +658,9 @@ export class PokedexShell {
         .map((entry) => ({ entry_number: entry.entry_number, name: entry.pokemon_species.name }))
         .sort((a, b) => a.entry_number - b.entry_number);
       if (config.forms?.length) entries.push(...await this.loadRegionalForms(entries, config.forms));
-      return entries.sort((a, b) => a.entry_number - b.entry_number);
+      const sorted = entries.sort((a, b) => a.entry_number - b.entry_number);
+      pokedexEntriesCache.set(gameId, sorted);
+      return sorted;
     }
     throw new Error('PokeAPI Pokédex unavailable');
   }
