@@ -17,6 +17,7 @@ export interface PokemonEntry {
   dex: string;
   sprite: string;
   name: string;
+  slug?: string;
   types: string[];
   abilities: string[];
   hp: number;

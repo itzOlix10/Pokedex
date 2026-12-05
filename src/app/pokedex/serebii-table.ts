@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, input, OnDestroy, output, signal, viewChild } from '@angular/core';
 import { GameOption, PokemonEntry } from './pokedex.model';
 import { DropdownSelect, SelectOption } from './dropdown-select';
 import { TypeBadge } from './type-badge';
@@ -232,6 +232,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TypeBadge, NgTemplateOutlet, DropdownSelect],
+  host: { '(document:keydown)': 'onDocumentKeydown($event)' },
   template: `
     <div class="pokemon-view">
       @if (!detailsOnly()) {
@@ -278,7 +279,13 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       <section class="pokemon-grid" aria-label="Lista Pokémonów">
         @for (pokemon of filteredPokemon(); track pokemon.sprite) {
           @let favorite = isFavorite(pokemon);
-          <article class="pokemon-card" (click)="openDetails(pokemon)">
+          <article
+            class="pokemon-card"
+            tabindex="0"
+            (click)="openDetails(pokemon)"
+            (keydown.enter)="openDetails(pokemon)"
+            (keydown.space)="openDetails(pokemon); $event.preventDefault()"
+          >
             <div class="card-top">
               <span class="dex-number">{{ pokemon.dex }}</span><button
                 type="button"
@@ -338,8 +345,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
 
       @if (selectedPokemon(); as pokemon) {
         <div class="detail-backdrop" (click)="detailsOnly() ? backToRegions.emit() : closeDetails()"></div>
-        <aside class="detail-panel" role="dialog" aria-modal="true">
-          <button type="button" class="detail-close" (click)="detailsOnly() ? backToRegions.emit() : closeDetails()" [attr.aria-label]="detailsOnly() ? 'Wróć na stronę Start' : 'Zamknij szczegóły'">{{ detailsOnly() ? '←' : '×' }}</button>
+        <aside #detailPanel class="detail-panel" role="dialog" aria-modal="true" aria-labelledby="detailTitle" tabindex="-1">
+          <button #detailClose type="button" class="detail-close" (click)="detailsOnly() ? backToRegions.emit() : closeDetails()" [attr.aria-label]="detailsOnly() ? 'Wróć na stronę Start' : 'Zamknij szczegóły'">{{ detailsOnly() ? '←' : '×' }}</button>
           <div class="detail-hero">
             <span class="detail-dex">{{ pokemon.dex }}</span><img
               [src]="detailSprite(pokemon)"
@@ -362,7 +369,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           </div>
           <div class="detail-title">
             <p>Pokémon</p>
-            <h2>{{ pokemon.name }}</h2>
+            <h2 id="detailTitle">{{ pokemon.name }}</h2>
             <div class="type-row">
               @for (type of pokemon.types; track type) {
                 <app-type-badge [type]="type" [size]="26" />
@@ -717,6 +724,10 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         border-color: rgba(141, 191, 255, 0.32);
         background: #1b212a;
       }
+      .pokemon-card:focus-visible {
+        outline: 2px solid #8dbfff;
+        outline-offset: 2px;
+      }
       .card-top {
         grid-column: 1;
         height: 62px;
@@ -928,7 +939,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
     `,
   ],
 })
-export class SerebiiTable {
+export class SerebiiTable implements OnDestroy {
   game = input<GameOption>({ id: '', label: 'Pokédex', gradient: '', hasAbilities: false });
   pokemonList = input<PokemonEntry[]>([]);
   favoriteIds = input<string[]>([]);
@@ -937,6 +948,7 @@ export class SerebiiTable {
   detailsOnly = input(false);
   pokemonOpened = output<PokemonEntry>();
   backToRegions = output<void>();
+  detailVisibility = output<boolean>();
   search = signal('');
   selectedType = signal('All');
   favoriteIdSet = computed(() => new Set(this.favoriteIds()));
@@ -983,6 +995,11 @@ export class SerebiiTable {
   private evolutionRequest = 0;
   private regionalFormRequest = 0;
   private preservedEraValue = '';
+  private detailWasOpen = false;
+  private previouslyFocused: HTMLElement | null = null;
+  private savedScrollY = 0;
+  private readonly detailPanel = viewChild<ElementRef<HTMLElement>>('detailPanel');
+  private readonly detailClose = viewChild<ElementRef<HTMLButtonElement>>('detailClose');
   private readonly pokemonIdCache = new Map<string, string>();
   private readonly versionGroups: Record<string, string> = {
     'red-blue': 'red-blue', yellow: 'yellow', frlg: 'firered-leafgreen', 'lets-go': 'lets-go-pikachu-lets-go-eevee',
@@ -1007,6 +1024,7 @@ export class SerebiiTable {
         this.preservedEraValue = '';
         this.selectedPokemon.set(pokemon);
         this.selectedMoveEraId.set('');
+        this.detailVisibility.emit(true);
       }
     });
     effect(() => {
@@ -1047,6 +1065,79 @@ export class SerebiiTable {
       const refreshed = this.pokemonList().find((pokemon) => pokemon.sprite === selected?.sprite);
       if (selected && !selected.evYield && refreshed?.evYield) this.selectedPokemon.set(refreshed);
     });
+    effect(() => {
+      const open = !!this.selectedPokemon();
+      if (open === this.detailWasOpen) return;
+      this.detailWasOpen = open;
+      if (open) {
+        this.previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        this.savedScrollY = window.scrollY;
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => {
+          if (this.selectedPokemon()) this.detailClose()?.nativeElement.focus();
+        }, 0);
+      } else {
+        document.body.style.overflow = '';
+        const scrollY = this.savedScrollY;
+        const target = this.previouslyFocused;
+        this.previouslyFocused = null;
+        setTimeout(() => {
+          window.scrollTo({ top: scrollY });
+          if (target?.isConnected) target.focus({ preventScroll: true });
+        }, 0);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.cancelDetailsRequests();
+    document.body.style.overflow = '';
+    const target = this.previouslyFocused;
+    this.previouslyFocused = null;
+    if (this.detailWasOpen && target?.isConnected) setTimeout(() => target.focus({ preventScroll: true }), 0);
+  }
+
+  private cancelDetailsRequests(): void {
+    this.moveRequest++;
+    this.moveDetailsRequest++;
+    this.evolutionRequest++;
+    this.regionalFormRequest++;
+  }
+
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (!this.selectedPokemon() || event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (this.detailsOnly()) this.backToRegions.emit();
+      else this.closeDetails();
+      return;
+    }
+    if (event.key === 'Tab') this.keepFocusInside(event);
+  }
+
+  private keepFocusInside(event: KeyboardEvent): void {
+    const panel = this.detailPanel()?.nativeElement;
+    if (!panel) return;
+    const focusable = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.offsetParent !== null || element === document.activeElement);
+    if (!focusable.length) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (event.shiftKey && (active === first || !panel.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !panel.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   private async loadMoveEras(pokemon: PokemonEntry): Promise<void> {
@@ -1584,6 +1675,7 @@ export class SerebiiTable {
       dex: `#${String(speciesNumber).padStart(3, '0')}`,
       sprite: data.sprites.front_default ?? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${data.id}.png`,
       name: this.evolutionDisplayName(data),
+      slug: data.name,
       types: data.types.map(({ type }) => this.formatResource(type.name)),
       abilities: data.abilities.map(({ ability }) => this.formatResource(ability.name)),
       hp: stat('hp'), atk: stat('attack'), def: stat('defense'),
@@ -1713,10 +1805,13 @@ export class SerebiiTable {
   openDetails(pokemon: PokemonEntry): void {
     this.preservedEraValue = '';
     this.selectedPokemon.set(pokemon);
+    this.detailVisibility.emit(true);
     this.pokemonOpened.emit(pokemon);
   }
   closeDetails(): void {
     this.preservedEraValue = '';
+    this.cancelDetailsRequests();
     this.selectedPokemon.set(null);
+    this.detailVisibility.emit(false);
   }
 }

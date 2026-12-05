@@ -77,7 +77,7 @@
           [initialPokemon]="pokemon"
           [detailsOnly]="true"
           (favoriteToggled)="toggleFavorite($event)"
-          (pokemonOpened)="recordRecentlyViewed($event)"
+          (pokemonOpened)="onPokemonOpened($event)"
           (backToRegions)="homeSelectedPokemon.set(null)"
         />
       }
@@ -99,7 +99,8 @@
         [favoriteIds]="favoriteIds()"
         [initialPokemon]="initialPokemon()"
         (favoriteToggled)="toggleFavorite($event)"
-        (pokemonOpened)="recordRecentlyViewed($event)"
+        (pokemonOpened)="onPokemonOpened($event)"
+        (detailVisibility)="onDetailVisibility($event)"
         (backToRegions)="backToRegions()"
       />
     }
