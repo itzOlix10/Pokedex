@@ -4,6 +4,7 @@ import { GameOption, PokemonEntry } from './pokedex.model';
 import { DropdownSelect, SelectOption } from './dropdown-select';
 import { formatResource, pokemonDisplayName, pokemonIdFromSprite, regionalFormRegion, shinySpriteUrl, spriteUrl, useFallbackSprite } from './pokemon-utils';
 import { TypeBadge } from './type-badge';
+import { isAvailableInVersion, versionFilterForGame } from './version-exclusives';
 
 type MoveCategory = 'physical' | 'special' | 'status';
 interface MoveDetails { type: string; category: MoveCategory; power: number | null; }
@@ -346,14 +347,27 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           <p>Pokédex</p>
           <h1>{{ game().label }}</h1>
         </div>
-        <div class="filter-box header-filter">
-          <span>Typ</span>
-          <app-dropdown-select
-            [options]="typeOptions()"
-            [value]="selectedType()"
-            ariaLabel="Filtr typu"
-            (valueChange)="selectedType.set($event)"
-          />
+        <div class="header-filters">
+          <div class="filter-box header-filter">
+            <span>Typ</span>
+            <app-dropdown-select
+              [options]="typeOptions()"
+              [value]="selectedType()"
+              ariaLabel="Filtr typu"
+              (valueChange)="selectedType.set($event)"
+            />
+          </div>
+          @if (versionOptions().length > 1) {
+            <div class="filter-box header-filter version-filter">
+              <span>Wersja</span>
+              <app-dropdown-select
+                [options]="versionOptions()"
+                [value]="selectedVersion()"
+                ariaLabel="Filtr wersji"
+                (valueChange)="selectedVersion.set($event)"
+              />
+            </div>
+          }
         </div>
       </header>
 
@@ -454,7 +468,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
               <p>Dodaj Pokémona do ulubionych, klikając serce na jego karcie.</p>
             } @else {
               <h3>Nie znaleziono Pokémonów</h3>
-              <p>Zmień nazwę lub typ w filtrach.</p>
+              <p>{{ versionOptions().length > 1 ? 'Zmień nazwę, typ lub wersję w filtrach.' : 'Zmień nazwę lub typ w filtrach.' }}</p>
             }
           </div>
         }
@@ -728,9 +742,16 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         line-height: 1.1;
         letter-spacing: -0.9px;
       }
-      .header-filter {
+      .header-filters {
         margin-left: auto;
-        width: 190px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .header-filters .header-filter {
+        margin-left: 0;
+        width: 170px;
         height: 52px;
         padding: 0 12px;
         gap: 8px;
@@ -1029,13 +1050,24 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           gap: 4px;
         }
       }
+      @media (max-width: 900px) {
+        .pokemon-header .header-filters .header-filter {
+          width: 145px;
+        }
+      }
       @media (max-width: 700px) {
         .pokemon-header {
           flex-wrap: wrap;
         }
-        .header-filter {
-          margin-left: auto;
-          width: 170px;
+        .pokemon-header .header-filters {
+          width: 100%;
+          margin-left: 0;
+        }
+        .pokemon-header .header-filters .header-filter {
+          flex: 1 1 0;
+          width: auto;
+          min-width: 0;
+          margin-left: 0;
         }
         .filter-bar {
           grid-template-columns: 1fr;
@@ -1068,6 +1100,14 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           height: 38px;
         }
       }
+      @media (max-width: 360px) {
+        .pokemon-header .header-filters {
+          flex-wrap: wrap;
+        }
+        .pokemon-header .header-filters .header-filter {
+          flex: 1 1 100%;
+        }
+      }
       @media (max-width: 390px) {
         .pokemon-grid {
           display: flex;
@@ -1088,8 +1128,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         }
         .quick-stats { grid-template-columns: repeat(6, minmax(32px, 1fr)); }
         .card-data { display: none; }
-        .header-filter {
-          width: 150px;
+        .pokemon-header .header-filters .header-filter {
+          width: auto;
         }
       }
     `,
@@ -1107,6 +1147,12 @@ export class SerebiiTable implements OnDestroy {
   detailVisibility = output<boolean>();
   search = signal('');
   selectedType = signal('All');
+  selectedVersion = signal('All');
+  versionOptions = computed<SelectOption[]>(() => {
+    const config = versionFilterForGame(this.game().id);
+    if (!config) return [];
+    return [{ value: 'All', label: 'Wszystkie' }, ...config.options];
+  });
   favoriteIdSet = computed(() => new Set(this.favoriteIds()));
   availableTypes = computed(() => [...new Set(this.pokemonList().flatMap((pokemon) => pokemon.types))].sort());
   typeOptions = computed<SelectOption[]>(() => [
@@ -1126,7 +1172,8 @@ export class SerebiiTable implements OnDestroy {
     return this.pokemonList().filter((pokemon) => {
       const matchesSearch = !query || pokemon.name.toLowerCase().includes(query) || pokemon.dex.includes(query);
       const matchesType = type === 'All' || pokemon.types.includes(type);
-      if (!matchesSearch || !matchesType || seenPokemon.has(pokemon.sprite)) return false;
+      const matchesVersion = isAvailableInVersion(this.game().id, this.selectedVersion(), pokemon);
+      if (!matchesSearch || !matchesType || !matchesVersion || seenPokemon.has(pokemon.sprite)) return false;
       seenPokemon.add(pokemon.sprite);
       return true;
     });
@@ -1182,11 +1229,19 @@ export class SerebiiTable implements OnDestroy {
       this.lastGameId = gameId;
       this.search.set('');
       this.selectedType.set('All');
+      this.selectedVersion.set('All');
     });
     effect(() => {
       const types = this.availableTypes();
       const selected = this.selectedType();
       if (selected !== 'All' && !types.includes(selected)) this.selectedType.set('All');
+    });
+    effect(() => {
+      const versions = this.versionOptions();
+      const selected = this.selectedVersion();
+      if (versions.length && !versions.some((option) => option.value === selected)) {
+        this.selectedVersion.set('All');
+      }
     });
     effect(() => {
       const pokemon = this.selectedPokemon();

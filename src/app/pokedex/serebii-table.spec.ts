@@ -66,4 +66,50 @@ describe('SerebiiTable', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.empty-state h3')?.textContent).toContain('Nie znaleziono Pokémonów');
   });
+
+  it('filters Sword and Shield Pokémon with the version dropdown', () => {
+    const deino: PokemonEntry = {
+      ...pikachu,
+      dex: '#633',
+      spriteId: '633',
+      speciesId: 633,
+      name: 'Deino',
+      slug: 'deino',
+      sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/633.png',
+      types: ['Dark', 'Dragon'],
+    };
+    const larvitar: PokemonEntry = {
+      ...pikachu,
+      dex: '#246',
+      spriteId: '246',
+      speciesId: 246,
+      name: 'Larvitar',
+      slug: 'larvitar',
+      sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/246.png',
+      types: ['Rock', 'Ground'],
+    };
+    fixture.componentRef.setInput('game', { id: 'sword-shield', label: 'Sword & Shield', gradient: '', hasAbilities: true });
+    fixture.componentRef.setInput('pokemonList', [deino, larvitar, pikachu]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.version-filter')).toBeTruthy();
+    const cardNames = (): (string | undefined)[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('.pokemon-info h3') as NodeListOf<HTMLHeadingElement>).map(
+        (item) => item.textContent?.trim(),
+      );
+
+    component.selectedVersion.set('sword');
+    fixture.detectChanges();
+    expect(cardNames()).toEqual(['Deino', 'Pikachu']);
+
+    component.selectedVersion.set('shield');
+    fixture.detectChanges();
+    expect(cardNames()).toEqual(['Larvitar', 'Pikachu']);
+  });
+
+  it('does not show the version dropdown for a single-version game', () => {
+    fixture.componentRef.setInput('game', { id: 'national', label: 'Wszystkie Pokémony', gradient: '', hasAbilities: true });
+    fixture.componentRef.setInput('pokemonList', [pikachu]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.version-filter')).toBeNull();
+  });
 });
