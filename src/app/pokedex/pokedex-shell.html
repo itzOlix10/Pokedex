@@ -1,7 +1,8 @@
 <div class="app-shell">
+  <a class="skip-link" href="#main-content" (click)="skipToContent($event)">Przejdź do treści</a>
   <header class="topbar">
     <div class="brand-mark">
-      <span class="pokeball"><span></span></span>
+      <span class="pokeball" aria-hidden="true"><span></span></span>
       <div><strong>Pokédex</strong><small>Trainer Panel</small></div>
     </div>
     <nav class="side-nav" aria-label="Główna nawigacja">
@@ -31,13 +32,14 @@
       </button>
     </nav>
     <div class="theme-switch" role="group" aria-label="Motyw">
-      <button type="button" class="theme-option" title="Motyw T" [class.active]="theme() === 't'" [attr.aria-pressed]="theme() === 't'" (click)="setTheme('t')">T</button>
-      <button type="button" class="theme-option" title="Motyw O" [class.active]="theme() === 'o'" [attr.aria-pressed]="theme() === 'o'" (click)="setTheme('o')">O</button>
+      <button type="button" class="theme-option" title="Motyw T" aria-label="Motyw T" [class.active]="theme() === 't'" [attr.aria-pressed]="theme() === 't'" (click)="setTheme('t')">T</button>
+      <button type="button" class="theme-option" title="Motyw O" aria-label="Motyw O" [class.active]="theme() === 'o'" [attr.aria-pressed]="theme() === 'o'" (click)="setTheme('o')">O</button>
     </div>
   </header>
 
-  <main class="app-main">
+  <main id="main-content" class="app-main" tabindex="-1">
     @if (!selectedGame()) {
+      <h1 class="sr-only">Pokédex – wybierz edycję</h1>
       <section class="recent-section">
         <div class="section-heading">
           <div>
@@ -47,9 +49,9 @@
           <button class="text-button" type="button" (click)="showRecentPokemon()">Zobacz wszystkie →</button>
         </div>
         <div class="recent-grid">
-          @for (pokemon of recentPokemon().slice(0, 4); track pokemon.sprite) {
+          @for (pokemon of recentPreview(); track pokemon.sprite) {
             <button class="recent-card" type="button" (click)="openRecentPokemon(pokemon)" [attr.aria-label]="'Otwórz szczegóły: ' + pokemon.name">
-              <img [src]="pokemon.sprite" [alt]="pokemon.name" loading="lazy" decoding="async" />
+              <img [src]="pokemon.sprite" [alt]="pokemon.name" loading="lazy" decoding="async" (error)="onSpriteError($event)" />
               <div>
                 <strong>{{ pokemon.name }}</strong><small>{{ pokemon.dex }}</small>
               </div>
@@ -70,39 +72,61 @@
         <app-region-selector [regions]="regions" (gameSelected)="selectGame($event)" />
       </section>
       @if (homeSelectedPokemon(); as pokemon) {
-        <app-serebii-table
-          [game]="{ id: 'recent-detail', label: 'Pokémon', gradient: '#171c24', hasAbilities: true }"
-          [pokemonList]="[pokemon]"
-          [favoriteIds]="favoriteIds()"
-          [initialPokemon]="pokemon"
-          [detailsOnly]="true"
-          (favoriteToggled)="toggleFavorite($event)"
-          (pokemonOpened)="onPokemonOpened($event)"
-          (backToRegions)="homeSelectedPokemon.set(null)"
-        />
+        @defer (on immediate) {
+          <app-serebii-table
+            #pokemonTable
+            [game]="homeDetailGame"
+            [pokemonList]="homePokemonList()"
+            [favoriteIds]="favoriteIds()"
+            [initialPokemon]="pokemon"
+            [detailsOnly]="true"
+            (favoriteToggled)="toggleFavorite($event)"
+            (pokemonOpened)="onPokemonOpened($event)"
+            (backToRegions)="homeSelectedPokemon.set(null)"
+          />
+        } @placeholder {
+          <div class="loading-page" role="status">
+            <div class="loader"></div>
+            <p>Wczytywanie szczegółów…</p>
+          </div>
+        }
       }
     } @else if (loading() && !pokemonList().length) {
-      <main class="loading-page">
+      <h1 class="sr-only">{{ selectedGame()?.label }} – Pokédex</h1>
+      <div class="loading-page" role="status">
         <div class="loader"></div>
         <p>Wczytywanie {{ selectedGame()?.label }} Pokédex</p>
-      </main>
+      </div>
     } @else {
       @if (loading()) {
         <p class="loading-progress" role="status">Wczytywanie listy Pokémonów…</p>
       }
       @if (loadError(); as error) {
-        <p class="loading-error" role="alert">{{ error }}</p>
+        <div class="loading-error" role="alert">
+          <h1 class="sr-only">{{ selectedGame()?.label }} – Pokédex</h1>
+          <span>{{ error }}</span>
+          <button type="button" class="retry-button" (click)="retry()">Spróbuj ponownie</button>
+        </div>
+      } @else {
+        @defer (on immediate) {
+          <app-serebii-table
+            #pokemonTable
+            [game]="selectedGame()!"
+            [pokemonList]="visiblePokemon()"
+            [favoriteIds]="favoriteIds()"
+            [initialPokemon]="initialPokemon()"
+            (favoriteToggled)="toggleFavorite($event)"
+            (pokemonOpened)="onPokemonOpened($event)"
+            (detailVisibility)="onDetailVisibility($event)"
+            (backToRegions)="backToRegions()"
+          />
+        } @placeholder {
+          <div class="loading-page" role="status">
+            <div class="loader"></div>
+            <p>Wczytywanie widoku…</p>
+          </div>
+        }
       }
-      <app-serebii-table
-        [game]="selectedGame()!"
-        [pokemonList]="visiblePokemon()"
-        [favoriteIds]="favoriteIds()"
-        [initialPokemon]="initialPokemon()"
-        (favoriteToggled)="toggleFavorite($event)"
-        (pokemonOpened)="onPokemonOpened($event)"
-        (detailVisibility)="onDetailVisibility($event)"
-        (backToRegions)="backToRegions()"
-      />
     }
   </main>
 

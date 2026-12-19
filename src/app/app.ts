@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { PokedexShell } from './pokedex/pokedex-api-shell';
 
 @Component({
@@ -7,6 +7,4 @@ import { PokedexShell } from './pokedex/pokedex-api-shell';
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly title = signal('Pokedex');
-}
+export class App {}

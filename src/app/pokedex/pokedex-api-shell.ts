@@ -1,5 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, effect, OnDestroy, signal, viewChild } from '@angular/core';
 import { GameOption, PokemonEntry, RegionGroup } from './pokedex.model';
+import {
+  cachedEntryDex,
+  dexLabel,
+  formatResource,
+  pokemonDisplayName,
+  pokemonIdFromSprite,
+  pokemonSlug,
+  regionalFormBase,
+  regionalFormRegion,
+  slugifyName,
+  speciesIdFromUrl,
+  spriteUrl,
+  useFallbackSprite,
+} from './pokemon-utils';
 import { RegionSelector } from './region-selector';
 import { SerebiiTable } from './serebii-table';
 
@@ -11,8 +25,9 @@ interface PokedexEntry {
 interface PokemonApi {
   id: number;
   name: string;
+  species: { url: string };
   sprites: { front_default: string | null };
-  abilities: { ability: { name: string } }[];
+  abilities: { ability: { name: string }; is_hidden: boolean }[];
   types: { type: { name: string } }[];
   stats: { base_stat: number; effort: number; stat: { name: string } }[];
 }
@@ -86,7 +101,7 @@ export class PokedexShell implements OnDestroy {
   readonly theme = signal<'t' | 'o'>(this.readTheme());
   readonly activePokemon = signal<PokemonEntry | null>(null);
 
-  private readonly table = viewChild(SerebiiTable);
+  private readonly table = viewChild<SerebiiTable>('pokemonTable');
   private readonly detailOpen = signal(false);
   // 0 = start, 1 = lista lub szczegóły ze startu, 2 = szczegóły na liście.
   private readonly navigationLevel = computed(() => {
@@ -94,6 +109,8 @@ export class PokedexShell implements OnDestroy {
     return this.homeSelectedPokemon() ? 1 : 0;
   });
   private skipNextHistorySync = false;
+  private restoringHistory = false;
+  private restoreHistoryToken = 0;
 
   constructor() {
     this.applyTheme(this.theme());
@@ -112,6 +129,7 @@ export class PokedexShell implements OnDestroy {
         this.skipNextHistorySync = false;
         return;
       }
+      if (this.restoringHistory) return;
       this.syncHistoryLevel(level, hash);
     });
     void this.restoreFromUrl(initialHash);
@@ -122,27 +140,72 @@ export class PokedexShell implements OnDestroy {
     this.recordRecentlyViewed(pokemon);
   }
 
+  onSpriteError(event: Event): void {
+    useFallbackSprite(event);
+  }
+
+  skipToContent(event: Event): void {
+    event.preventDefault();
+    const main = document.getElementById('main-content');
+    main?.focus({ preventScroll: true });
+    main?.scrollIntoView({ block: 'start' });
+  }
+
   ngOnDestroy(): void {
     if (typeof window !== 'undefined') window.removeEventListener('popstate', this.handlePopState);
   }
 
   onDetailVisibility(open: boolean): void {
-    // Szczegóły otwierane ze startu są obsługiwane przez homeSelectedPokemon.
-    if (!this.homeSelectedPokemon()) this.detailOpen.set(open);
+    this.detailOpen.set(open);
+  }
+
+  /** The selected view is kept, so a failed load can be repeated without losing the choice. */
+  retry(): void {
+    const game = this.selectedGame();
+    if (!game) return;
+    if (game.id === 'favorites') void this.selectFavorites();
+    else if (game.id === 'recent') this.showRecentPokemon();
+    else if (game.id === 'national') void this.selectAllPokemon();
+    else void this.selectGame(game);
   }
 
   private readonly handlePopState = (event: PopStateEvent): void => {
+    this.restoreHistoryToken++;
+    this.restoringHistory = false;
     const target = this.readHistoryLevel(event.state);
     const before = this.navigationLevel();
+    if (target > before) {
+      // Forward navigation restores the view from the URL saved in the history entry.
+      const token = ++this.restoreHistoryToken;
+      this.restoringHistory = true;
+      const hash = location.hash || '#/';
+      void this.restoreForwardHistory(hash, token);
+      return;
+    }
     let guard = 0;
     while (this.navigationLevel() > target && guard++ < 4) this.stepBack();
     if (this.navigationLevel() !== before) {
       this.skipNextHistorySync = true;
     } else if (this.navigationLevel() !== target) {
-      // Forward entries cannot be rebuilt, so keep the current entry truthful.
       history.replaceState({ pokedexLevel: this.navigationLevel() }, '', this.currentHash());
     }
   };
+
+  private async restoreForwardHistory(hash: string, token: number): Promise<void> {
+    try {
+      await this.restoreFromUrl(hash, token);
+    } finally {
+      if (token !== this.restoreHistoryToken) return;
+      this.restoringHistory = false;
+      if (typeof history !== 'undefined') {
+        const level = this.navigationLevel();
+        const current = this.currentHash();
+        if (location.hash !== current || this.historyLevel() !== level) {
+          history.replaceState({ pokedexLevel: level }, '', current);
+        }
+      }
+    }
+  }
 
   private stepBack(): void {
     if (this.selectedGame()) {
@@ -168,38 +231,37 @@ export class PokedexShell implements OnDestroy {
     const game = this.selectedGame();
     if (game) {
       const detail = this.detailOpen() ? this.activePokemon() : null;
-      if (detail) return `#/${game.id}/${this.pokemonSlug(detail)}`;
+      if (detail) return `#/${game.id}/${pokemonSlug(detail)}`;
       return `#/${game.id}`;
     }
     const homeDetail = this.homeSelectedPokemon();
-    return homeDetail ? `#/pokemon/${this.pokemonSlug(homeDetail)}` : '#/';
+    return homeDetail ? `#/pokemon/${pokemonSlug(homeDetail)}` : '#/';
   }
 
-  private pokemonSlug(pokemon: PokemonEntry): string {
-    if (pokemon.slug) return pokemon.slug;
-    return pokemon.name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
-
-  private async restoreFromUrl(initialHash: string): Promise<void> {
+  private async restoreFromUrl(initialHash: string, historyToken?: number): Promise<void> {
     const raw = initialHash.replace(/^#\/?/, '');
     const [first, second] = raw.split('/').filter(Boolean);
     if (!first) return;
+    const isCurrent = (): boolean => historyToken == null || historyToken === this.restoreHistoryToken;
     if (first === 'favorites') {
       await this.selectFavorites();
-    } else if (first === 'history') {
+      if (!isCurrent() || this.selectedGame()?.id !== 'favorites') return;
+      if (second) await this.openDeepLinkedPokemon('favorites', second);
+    } else if (first === 'history' || first === 'recent') {
       this.showRecentPokemon();
+      if (!isCurrent() || this.selectedGame()?.id !== 'recent') return;
+      if (second) await this.openDeepLinkedPokemon('recent', second);
     } else if (first === 'national') {
       await this.selectAllPokemon();
+      if (!isCurrent() || this.selectedGame()?.id !== 'national') return;
+      if (second) await this.openDeepLinkedPokemon('national', second);
     } else if (first === 'pokemon') {
       if (second) await this.openDeepLinkedPokemon(null, second);
     } else {
       const game = this.regions.flatMap((region) => region.games).find((item) => item.id === first);
       if (game) {
         await this.selectGame(game);
+        if (!isCurrent() || this.selectedGame()?.id !== game.id) return;
         if (second) await this.openDeepLinkedPokemon(game.id, second);
       }
     }
@@ -213,24 +275,29 @@ export class PokedexShell implements OnDestroy {
         const pokemon = this.toPokemonEntry(data.id, data);
         this.activePokemon.set(pokemon);
         this.homeSelectedPokemon.set(pokemon);
+        this.recordRecentlyViewed(pokemon);
         return;
       }
-      const entries = await this.loadPokedexEntries(gameId);
-      const entry = entries.find((item) => item.name === slug)
-        ?? entries.find((item) => this.pokemonSlug({ ...({} as PokemonEntry), name: item.name }) === slug);
-      if (entry) {
-        const [pokemon] = await this.loadPokemon([entry]);
-        if (pokemon) {
-          this.activePokemon.set(pokemon);
-          this.initialPokemon.set(pokemon);
+      if (GAME_DEX[gameId]) {
+        const entries = await this.loadPokedexEntries(gameId);
+        const entry = entries.find((item) => item.name === slug)
+          ?? entries.find((item) => slugifyName(item.name) === slug);
+        if (entry) {
+          const [pokemon] = await this.loadPokemon([entry]);
+          if (pokemon) {
+            this.activePokemon.set(pokemon);
+            this.initialPokemon.set(pokemon);
+            this.recordRecentlyViewed(pokemon);
+          }
+          return;
         }
-        return;
       }
       const data = await this.fetchPokemon(slug);
       if (!data) return;
       const pokemon = this.toPokemonEntry(data.id, data);
       this.activePokemon.set(pokemon);
       this.initialPokemon.set(pokemon);
+      this.recordRecentlyViewed(pokemon);
     } catch {
       // An unreachable deep link falls back to the plain list.
     }
@@ -249,8 +316,28 @@ export class PokedexShell implements OnDestroy {
     return typeof value === 'number' ? value : 0;
   }
   private requestId = 0;
-  private readonly pokemonIdCache = new Map<string, string>();
+  private loadController: AbortController | null = null;
   private readonly favoriteIdSet = computed(() => new Set(this.favoriteIds()));
+  readonly recentPreview = computed(() => this.recentPokemon().slice(0, 4));
+  readonly homeDetailGame: GameOption = { id: 'recent-detail', label: 'Pokémon', gradient: '#171c24', hasAbilities: true };
+  readonly homePokemonList = computed(() => {
+    const pokemon = this.homeSelectedPokemon();
+    return pokemon ? [pokemon] : [];
+  });
+
+  private beginLoad(): { requestId: number; signal: AbortSignal } {
+    this.loadController?.abort();
+    const controller = new AbortController();
+    this.loadController = controller;
+    this.requestId++;
+    return { requestId: this.requestId, signal: controller.signal };
+  }
+
+  private cancelLoad(): void {
+    this.loadController?.abort();
+    this.loadController = null;
+    this.requestId++;
+  }
 
   readonly visiblePokemon = computed(() => {
     const list = this.pokemonList();
@@ -271,21 +358,17 @@ export class PokedexShell implements OnDestroy {
   }
 
   private pokemonId(pokemon: PokemonEntry): string {
-    const cached = this.pokemonIdCache.get(pokemon.sprite);
-    if (cached) return cached;
-    const id = pokemon.sprite.match(/\/pokemon\/(\d+)(?:\.png)?(?:[?#].*)?$/)?.[1] ?? pokemon.dex;
-    this.pokemonIdCache.set(pokemon.sprite, id);
-    return id;
+    return pokemon.spriteId ?? pokemonIdFromSprite(pokemon.sprite, pokemon.dex);
   }
 
   recordRecentlyViewed(pokemon: PokemonEntry): void {
     const id = this.pokemonId(pokemon);
     const numericId = Number(id);
     // Historia jest wspólna dla wszystkich gier, więc trzyma numer narodowy.
-    // Formy alternatywne (Mega, Gigantamax itd.) mają w PokeAPI id >= 10000, a ich
-    // wpis niesie już numer gatunku — nie nadpisujemy go numerem formy.
-    const isAlternateForm = Number.isInteger(numericId) && numericId >= 10000;
-    const entry = /^\d+$/.test(id) && !isAlternateForm ? { ...pokemon, dex: this.dexLabel(numericId) } : pokemon;
+    // Formy alternatywne mają id >= 10000, więc używamy numeru gatunku z odpowiedzi API.
+    const nationalId = pokemon.speciesId
+      ?? (Number.isInteger(numericId) && numericId >= 1 && numericId < 10000 ? numericId : null);
+    const entry = nationalId ? { ...pokemon, dex: dexLabel(nationalId) } : pokemon;
     const updated = [entry, ...this.recentPokemon().filter((item) => this.pokemonId(item) !== id)].slice(0, 20);
     this.recentPokemon.set(updated);
     if (this.recentListOnly()) this.pokemonList.set(updated);
@@ -300,7 +383,7 @@ export class PokedexShell implements OnDestroy {
   }
 
   showRecentPokemon(): void {
-    this.requestId++;
+    this.cancelLoad();
     this.detailOpen.set(false);
     this.homeSelectedPokemon.set(null);
     this.initialPokemon.set(null);
@@ -314,7 +397,7 @@ export class PokedexShell implements OnDestroy {
   }
 
   async selectFavorites(): Promise<void> {
-    const requestId = ++this.requestId;
+    const { requestId, signal } = this.beginLoad();
     this.detailOpen.set(false);
     this.homeSelectedPokemon.set(null);
     this.initialPokemon.set(null);
@@ -335,7 +418,7 @@ export class PokedexShell implements OnDestroy {
     try {
       await this.loadPokemon(entries, (batch) => {
         if (requestId === this.requestId) this.pokemonList.update((items) => [...items, ...batch]);
-      });
+      }, signal);
     } catch {
       if (requestId === this.requestId && !this.pokemonList().length) {
         this.loadError.set('Nie udało się wczytać ulubionych. Sprawdź połączenie i spróbuj ponownie.');
@@ -346,7 +429,7 @@ export class PokedexShell implements OnDestroy {
   }
 
   async selectGame(game: GameOption): Promise<void> {
-    const requestId = ++this.requestId;
+    const { requestId, signal } = this.beginLoad();
     this.detailOpen.set(false);
     this.homeSelectedPokemon.set(null);
     this.initialPokemon.set(null);
@@ -359,10 +442,10 @@ export class PokedexShell implements OnDestroy {
     this.loadError.set(null);
 
     try {
-      const entries = await this.loadPokedexEntries(game.id);
+      const entries = await this.loadPokedexEntries(game.id, signal);
       await this.loadPokemon(entries, (batch) => {
         if (requestId === this.requestId) this.pokemonList.update((items) => [...items, ...batch]);
-      });
+      }, signal);
     } catch {
       if (requestId === this.requestId) {
         this.loadError.set('Nie udało się wczytać Pokédexu. Sprawdź połączenie i spróbuj ponownie.');
@@ -373,7 +456,7 @@ export class PokedexShell implements OnDestroy {
   }
 
   async selectAllPokemon(): Promise<void> {
-    const requestId = ++this.requestId;
+    const { requestId, signal } = this.beginLoad();
     this.detailOpen.set(false);
     this.homeSelectedPokemon.set(null);
     this.initialPokemon.set(null);
@@ -387,13 +470,13 @@ export class PokedexShell implements OnDestroy {
     this.loadError.set(null);
 
     try {
-      const entries = await this.loadPokedexEntries('national');
+      const entries = [...await this.loadPokedexEntries('national', signal)];
       const knownEntries = new Set(entries.map((entry) => entry.name));
       entries.push(...(await this.loadRegionalForms(entries)).filter((entry) => !knownEntries.has(entry.name)));
       entries.sort((a, b) => a.entry_number - b.entry_number);
       await this.loadPokemon(entries, (batch) => {
         if (requestId === this.requestId) this.pokemonList.update((items) => [...items, ...batch]);
-      });
+      }, signal);
     } catch {
       if (requestId === this.requestId) {
         try {
@@ -402,7 +485,7 @@ export class PokedexShell implements OnDestroy {
           if (requestId === this.requestId) {
             await this.loadPokemon(entries, (batch) => {
               if (requestId === this.requestId) this.pokemonList.update((items) => [...items, ...batch]);
-            });
+            }, signal);
           }
         } catch {
           if (requestId === this.requestId) {
@@ -425,7 +508,7 @@ export class PokedexShell implements OnDestroy {
           .then(async (response) => {
             if (!response.ok) throw new Error('Regional Pokémon unavailable');
             const data: { results: { name: string }[] } = await response.json();
-            return data.results.map(({ name }) => name).filter((name) => /-(alola|galar|hisui|paldea)(-|$)/.test(name));
+            return data.results.map(({ name }) => name).filter((name) => regionalFormRegion(name) !== null);
           })
           .catch((error: unknown) => {
             regionalPokemonNames = null;
@@ -438,11 +521,14 @@ export class PokedexShell implements OnDestroy {
         const speciesIds = await this.loadSpeciesIds();
         for (const [name, id] of speciesIds) if (id && !baseDex.has(name)) baseDex.set(name, id);
       }
-      const pattern = new RegExp(`-(${regions.join('|')})(-|$)`);
       const regionalEntries = (await regionalPokemonNames)
-        .filter((name) => pattern.test(name))
+        .filter((name) => {
+          const region = regionalFormRegion(name);
+          return region !== null && regions.includes(region);
+        })
         .map((name) => {
-          const dexNumber = baseDex.get(name.replace(/-(alola|galar|hisui|paldea).*$/, ''));
+          const base = regionalFormBase(name);
+          const dexNumber = base ? baseDex.get(base) : undefined;
           return dexNumber ? { entry_number: dexNumber, name } : null;
         });
       return regionalEntries.filter((entry): entry is { entry_number: number; name: string } => entry !== null);
@@ -468,7 +554,7 @@ export class PokedexShell implements OnDestroy {
   }
 
   backToRegions(): void {
-    this.requestId++;
+    this.cancelLoad();
     this.detailOpen.set(false);
     this.homeSelectedPokemon.set(null);
     this.initialPokemon.set(null);
@@ -544,19 +630,31 @@ export class PokedexShell implements OnDestroy {
   }
 
   private async loadMissingEvYield(pokemon: PokemonEntry): Promise<void> {
+    const id = this.pokemonId(pokemon);
+    const cached = pokemonCache.get(id);
+    if (cached?.evYield) {
+      this.applyEvYield(pokemon, cached.evYield);
+      return;
+    }
     try {
-      const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${this.pokemonId(pokemon)}`);
+      const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
       if (!response.ok) return;
       const details: PokemonApi = await response.json();
-      const enriched = { ...pokemon, evYield: this.evYieldFrom(details.stats) };
-      const history = this.recentPokemon().map((item) => item.sprite === pokemon.sprite ? enriched : item);
-      this.recentPokemon.set(history);
-      if (this.homeSelectedPokemon()?.sprite === pokemon.sprite) this.homeSelectedPokemon.set(enriched);
-      if (this.recentListOnly()) this.pokemonList.set(history);
-      this.persistHistory(history);
+      this.applyEvYield(pokemon, this.evYieldFrom(details.stats));
     } catch {
       // Saved Pokémon details remain usable if the API is unavailable.
     }
+  }
+
+  private applyEvYield(pokemon: PokemonEntry, evYield: { stat: string; amount: number }[]): void {
+    const enriched = { ...pokemon, evYield };
+    const id = this.pokemonId(pokemon);
+    const history = this.recentPokemon().map((item) => this.pokemonId(item) === id ? enriched : item);
+    this.recentPokemon.set(history);
+    const selected = this.homeSelectedPokemon();
+    if (selected && this.pokemonId(selected) === id) this.homeSelectedPokemon.set(enriched);
+    if (this.recentListOnly()) this.pokemonList.set(history);
+    this.persistHistory(history);
   }
 
   private evYieldFrom(stats: PokemonApi['stats']): { stat: string; amount: number }[] {
@@ -573,10 +671,7 @@ export class PokedexShell implements OnDestroy {
     ): RegionGroup => ({
       name,
       headerBg: bg,
-      starters: starters.map(
-        (id) =>
-          `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`,
-      ),
+      starters: starters.map((id) => spriteUrl(id)),
       games: games.map(([id, label, gradient, hasAbilities]) => ({
         id,
         label,
@@ -808,17 +903,22 @@ export class PokedexShell implements OnDestroy {
 
   private async loadPokedexEntries(
     gameId: string,
+    signal?: AbortSignal,
   ): Promise<{ entry_number: number; name: string }[]> {
     const config = GAME_DEX[gameId];
     if (!config) throw new Error('Unknown Pokédex');
+    if (signal?.aborted) throw new Error('Request cancelled');
     // Reopening the same game should not hit the network again for its entry list.
+    // The copy keeps callers from changing the cached list.
     const cachedEntries = pokedexEntriesCache.get(gameId);
-    if (cachedEntries) return cachedEntries;
+    if (cachedEntries) return [...cachedEntries];
 
     for (const slug of config.slugs) {
       const data = await this.fetchJson<{ pokemon_entries: PokedexEntry[] }>(
         `https://pokeapi.co/api/v2/pokedex/${slug}`,
+        signal,
       );
+      if (signal?.aborted) throw new Error('Request cancelled');
       if (!data) continue;
       const entries = data.pokemon_entries
         .map((entry) => ({ entry_number: entry.entry_number, name: entry.pokemon_species.name }))
@@ -826,7 +926,7 @@ export class PokedexShell implements OnDestroy {
       if (config.forms?.length) entries.push(...await this.loadRegionalForms(entries, config.forms));
       const sorted = entries.sort((a, b) => a.entry_number - b.entry_number);
       pokedexEntriesCache.set(gameId, sorted);
-      return sorted;
+      return [...sorted];
     }
     throw new Error('PokeAPI Pokédex unavailable');
   }
@@ -834,64 +934,77 @@ export class PokedexShell implements OnDestroy {
   private async loadPokemon(
     entries: { entry_number: number; name: string }[],
     onBatch?: (pokemon: PokemonEntry[]) => void,
+    signal?: AbortSignal,
   ): Promise<PokemonEntry[]> {
     const result: PokemonEntry[] = [];
     let loaded = 0;
     for (let i = 0; i < entries.length; i += 48) {
+      if (signal?.aborted) break;
       const batch = entries.slice(i, i + 48);
       const details = (
         await Promise.all(
           batch.map(async (entry) => {
+            if (signal?.aborted) return null;
             const cacheKey = entry.name.toLowerCase();
             const cached = pokemonCache.get(cacheKey);
             if (cached) {
               loaded++;
-              return { ...cached, dex: this.dexLabel(entry.entry_number) };
+              // Ulubione podają id formy (>= 10000); jej licznik to numer gatunku, nie id formy.
+              return { ...cached, dex: cachedEntryDex(entry.entry_number, cached) };
             }
-            const data = await this.fetchPokemon(entry.name);
+            const data = await this.fetchPokemon(entry.name, signal);
             if (!data) return null;
             const pokemon = this.toPokemonEntry(entry.entry_number, data);
             pokemonCache.set(cacheKey, pokemon);
+            // Store under the canonical name and numeric id too: favorites fetch by id and
+            // cross-game lists use species names, so one response can serve both views.
+            pokemonCache.set(String(data.id), pokemon);
+            pokemonCache.set(data.name.toLowerCase(), pokemon);
             loaded++;
             return pokemon;
           }),
         )
       ).filter((pokemon): pokemon is PokemonEntry => pokemon !== null);
+      if (signal?.aborted) break;
       result.push(...details);
       if (details.length) onBatch?.(details);
     }
     // A single unavailable sprite must not discard the whole Pokédex; only fail when nothing loaded.
-    if (!loaded && entries.length) throw new Error('Pokemon unavailable');
+    if (!loaded && entries.length && !signal?.aborted) throw new Error('Pokemon unavailable');
     return result;
   }
 
-  private dexLabel(number: number): string {
-    return `#${String(number).padStart(3, '0')}`;
-  }
-
-  private async fetchPokemon(name: string): Promise<PokemonApi | null> {
+  private async fetchPokemon(name: string, signal?: AbortSignal): Promise<PokemonApi | null> {
+    if (signal?.aborted) return null;
     const direct = await this.fetchJson<PokemonApi>(
       `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(name)}`,
+      signal,
     );
     if (direct) return direct;
+    if (signal?.aborted) return null;
     // Some species have no default Pokémon endpoint (deoxys, wormadam…), so use their species variety.
     const species = await this.fetchJson<{ varieties?: { pokemon: { name: string }; is_default: boolean }[] }>(
       `https://pokeapi.co/api/v2/pokemon-species/${encodeURIComponent(name)}`,
+      signal,
     );
+    if (signal?.aborted) return null;
     const variety = species?.varieties?.find((item) => item.is_default) ?? species?.varieties?.[0];
     if (!variety) return null;
     return this.fetchJson<PokemonApi>(
       `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(variety.pokemon.name)}`,
+      signal,
     );
   }
 
-  private async fetchJson<T>(url: string): Promise<T | null> {
+  private async fetchJson<T>(url: string, signal?: AbortSignal): Promise<T | null> {
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (signal?.aborted) return null;
       try {
-        const response = await fetch(url);
+        const response = await fetch(url, signal ? { signal } : undefined);
         if (response.ok) return (await response.json()) as T;
         if (response.status === 400 || response.status === 404) return null;
       } catch {
+        if (signal?.aborted) return null;
         // Retry transient network failures below.
       }
     }
@@ -901,22 +1014,20 @@ export class PokedexShell implements OnDestroy {
   private toPokemonEntry(dex: number, pokemon: PokemonApi): PokemonEntry {
     const stat = (name: string) =>
       pokemon.stats.find((item) => item.stat.name === name)?.base_stat ?? 0;
-    const title = pokemon.name
-      .replace(/-(alola|galar|hisui|paldea)(?=-|$)/, ' ($1)')
-      .replaceAll('-', ' ')
-      .replace(/(^|[\s(])\w/g, (letter) => letter.toUpperCase());
+    // Alternate forms (Mega, regional, Gigantamax…) use ids from 10000 up, but the
+    // Pokédex shows the species number of the Pokémon they belong to.
+    const speciesId = speciesIdFromUrl(pokemon.species?.url);
+    const dexNumber = dex >= 10000 ? speciesId ?? dex : dex;
     return {
-      dex: this.dexLabel(dex),
-      sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`,
-      name: title,
+      dex: dexLabel(dexNumber),
+      speciesId: speciesId ?? undefined,
+      sprite: spriteUrl(pokemon.id),
+      spriteId: String(pokemon.id),
+      name: pokemonDisplayName(pokemon.name),
       slug: pokemon.name,
-      types: pokemon.types.map((item) =>
-        item.type.name.replace(/(^|-)\w/g, (letter) => letter.replace('-', '').toUpperCase()),
-      ),
+      types: pokemon.types.map((item) => formatResource(item.type.name)),
       abilities: pokemon.abilities.map((item) =>
-        item.ability.name
-          .replaceAll('-', ' ')
-          .replace(/(^|\s)\w/g, (letter) => letter.toUpperCase()),
+        formatResource(item.ability.name) + (item.is_hidden ? ' (ukryta)' : ''),
       ),
       hp: stat('hp'),
       atk: stat('attack'),

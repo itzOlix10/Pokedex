@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { GameOption, RegionGroup } from './pokedex.model';
+import { useFallbackSprite } from './pokemon-utils';
 
 @Component({
   selector: 'app-region-selector',
@@ -17,9 +18,9 @@ import { GameOption, RegionGroup } from './pokedex.model';
             <span class="region-number">{{ toRoman(generationFor(region.name)) }}</span>
           </header>
 
-          <div class="starter-row" aria-label="Pokémony startowe">
+          <div class="starter-row" role="group" aria-label="Pokémony startowe">
             @for (img of region.starters; track img) {
-              <img [src]="img" alt="Starter Pokémon" />
+              <img [src]="img" [alt]="'Pokémon startowy: ' + region.name" loading="lazy" decoding="async" (error)="onSpriteError($event)" />
             }
           </div>
 
@@ -189,6 +190,10 @@ import { GameOption, RegionGroup } from './pokedex.model';
 export class RegionSelector {
   regions = input<RegionGroup[]>([]);
   gameSelected = output<GameOption>();
+
+  onSpriteError(event: Event): void {
+    useFallbackSprite(event);
+  }
 
   toRoman(value: number): string {
     const numerals: [number, string][] = [

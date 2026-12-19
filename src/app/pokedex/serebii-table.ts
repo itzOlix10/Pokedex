@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, input, OnDestroy, output, signal, viewChild } from '@angular/core';
 import { GameOption, PokemonEntry } from './pokedex.model';
 import { DropdownSelect, SelectOption } from './dropdown-select';
+import { formatResource, pokemonDisplayName, pokemonIdFromSprite, regionalFormRegion, shinySpriteUrl, spriteUrl, useFallbackSprite } from './pokemon-utils';
 import { TypeBadge } from './type-badge';
 
 type MoveCategory = 'physical' | 'special' | 'status';
@@ -50,7 +51,7 @@ interface EvolutionPokemonApi {
   species: ApiResource;
   sprites: { front_default: string | null };
   types: { type: ApiResource }[];
-  abilities: { ability: ApiResource }[];
+  abilities: { ability: ApiResource; is_hidden: boolean }[];
   stats: { base_stat: number; effort: number; stat: ApiResource }[];
   forms: ApiResource[];
 }
@@ -68,7 +69,7 @@ interface EvolutionTreeNode extends EvolutionCard {
 }
 interface EvolutionEra { id: string; label: string; tree: EvolutionTreeNode; }
 interface RegionalFormOption { name: string; label: string; }
-interface SpeciesEvolutionInfo { chainUrl: string; generation: number; varieties: ApiResource[]; }
+interface SpeciesEvolutionInfo { chainUrl: string; generation: number; varieties: (ApiResource & { is_default?: boolean })[]; }
 interface PokemonFormApi { name: string; form_name: string; is_mega: boolean; pokemon: ApiResource; trigger_conditions: { trigger: string; name: string }[]; }
 
 const moveDetailsCache = new Map<string, Promise<MoveDetails>>();
@@ -76,45 +77,27 @@ const evolutionPokemonCache = new Map<string, Promise<EvolutionPokemonApi>>();
 const evolutionChainCache = new Map<string, Promise<EvolutionChainLink>>();
 const speciesChainCache = new Map<string, Promise<SpeciesEvolutionInfo>>();
 const megaFormNamesCache = new Map<string, Promise<string[]>>();
+const gigantamaxNamesCache = new Map<string, Promise<string[]>>();
 const megaFormCache = new Map<string, Promise<PokemonFormApi>>();
 
-const gigantamaxFormsBySpecies: Record<string, { pokemon: string; sprite: string; label?: string }[]> = {
-  venusaur: [{ pokemon: 'venusaur', sprite: 'venusaur-gmax' }],
-  charizard: [{ pokemon: 'charizard', sprite: 'charizard-gmax' }],
-  blastoise: [{ pokemon: 'blastoise', sprite: 'blastoise-gmax' }],
-  butterfree: [{ pokemon: 'butterfree', sprite: 'butterfree-gmax' }],
-  pikachu: [{ pokemon: 'pikachu', sprite: 'pikachu-gmax' }],
-  meowth: [{ pokemon: 'meowth', sprite: 'meowth-gmax' }],
-  machamp: [{ pokemon: 'machamp', sprite: 'machamp-gmax' }],
-  gengar: [{ pokemon: 'gengar', sprite: 'gengar-gmax' }],
-  kingler: [{ pokemon: 'kingler', sprite: 'kingler-gmax' }],
-  lapras: [{ pokemon: 'lapras', sprite: 'lapras-gmax' }],
-  eevee: [{ pokemon: 'eevee', sprite: 'eevee-gmax' }],
-  snorlax: [{ pokemon: 'snorlax', sprite: 'snorlax-gmax' }],
-  garbodor: [{ pokemon: 'garbodor', sprite: 'garbodor-gmax' }],
-  melmetal: [{ pokemon: 'melmetal', sprite: 'melmetal-gmax' }],
-  rillaboom: [{ pokemon: 'rillaboom', sprite: 'rillaboom-gmax' }],
-  cinderace: [{ pokemon: 'cinderace', sprite: 'cinderace-gmax' }],
-  inteleon: [{ pokemon: 'inteleon', sprite: 'inteleon-gmax' }],
-  corviknight: [{ pokemon: 'corviknight', sprite: 'corviknight-gmax' }],
-  orbeetle: [{ pokemon: 'orbeetle', sprite: 'orbeetle-gmax' }],
-  drednaw: [{ pokemon: 'drednaw', sprite: 'drednaw-gmax' }],
-  coalossal: [{ pokemon: 'coalossal', sprite: 'coalossal-gmax' }],
-  flapple: [{ pokemon: 'flapple', sprite: 'flapple-gmax' }],
-  appletun: [{ pokemon: 'appletun', sprite: 'appletun-gmax' }],
-  sandaconda: [{ pokemon: 'sandaconda', sprite: 'sandaconda-gmax' }],
-  toxtricity: [{ pokemon: 'toxtricity-amped', sprite: 'toxtricity-gmax' }],
-  centiskorch: [{ pokemon: 'centiskorch', sprite: 'centiskorch-gmax' }],
-  hatterene: [{ pokemon: 'hatterene', sprite: 'hatterene-gmax' }],
-  grimmsnarl: [{ pokemon: 'grimmsnarl', sprite: 'grimmsnarl-gmax' }],
-  alcremie: [{ pokemon: 'alcremie', sprite: 'alcremie-gmax' }],
-  copperajah: [{ pokemon: 'copperajah', sprite: 'copperajah-gmax' }],
-  duraludon: [{ pokemon: 'duraludon', sprite: 'duraludon-gmax' }],
-  urshifu: [
-    { pokemon: 'urshifu-single-strike', sprite: 'urshifu-single-strike-gmax', label: 'Single Strike' },
-    { pokemon: 'urshifu-rapid-strike', sprite: 'urshifu-rapid-strike-gmax', label: 'Rapid Strike' },
-  ],
-};
+function loadGigantamaxNames(): Promise<string[]> {
+  const cacheKey = 'all-gigantamax';
+  let names = gigantamaxNamesCache.get(cacheKey);
+  if (!names) {
+    names = fetch('https://pokeapi.co/api/v2/pokemon?limit=20000')
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Gigantamax forms unavailable');
+        const data: { results: { name: string }[] } = await response.json();
+        return data.results.map(({ name }) => name).filter((name) => name.endsWith('-gmax'));
+      })
+      .catch((error: unknown) => {
+        gigantamaxNamesCache.delete(cacheKey);
+        throw error;
+      });
+    gigantamaxNamesCache.set(cacheKey, names);
+  }
+  return names;
+}
 
 function loadMegaFormNames(): Promise<string[]> {
   const cacheKey = 'all-mega-forms';
@@ -158,10 +141,20 @@ function loadMegaForm(name: string): Promise<PokemonFormApi> {
 function loadEvolutionPokemon(name: string): Promise<EvolutionPokemonApi> {
   let pokemon = evolutionPokemonCache.get(name);
   if (!pokemon) {
-    pokemon = fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(name)}`).then(async (response) => {
-      if (!response.ok) throw new Error('Evolution Pokémon unavailable');
-      return response.json() as Promise<EvolutionPokemonApi>;
-    }).catch((error: unknown) => {
+    pokemon = (async () => {
+      const direct = await fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(name)}`);
+      if (direct.ok) return (await direct.json()) as EvolutionPokemonApi;
+      if (direct.status !== 400 && direct.status !== 404) throw new Error('Evolution Pokémon unavailable');
+      // Species such as basculin or burmy have no /pokemon/{species} entry; use their default variety.
+      const speciesResponse = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${encodeURIComponent(name)}`);
+      if (!speciesResponse.ok) throw new Error('Evolution Pokémon unavailable');
+      const species: { varieties?: { pokemon: ApiResource; is_default: boolean }[] } = await speciesResponse.json();
+      const variety = species.varieties?.find((item) => item.is_default) ?? species.varieties?.[0];
+      if (!variety) throw new Error('Evolution Pokémon unavailable');
+      const fallback = await fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(variety.pokemon.name)}`);
+      if (!fallback.ok) throw new Error('Evolution Pokémon unavailable');
+      return (await fallback.json()) as EvolutionPokemonApi;
+    })().catch((error: unknown) => {
       evolutionPokemonCache.delete(name);
       throw error;
     });
@@ -191,10 +184,14 @@ function loadSpeciesChain(url: string): Promise<SpeciesEvolutionInfo> {
   if (!chain) {
     chain = fetch(url).then(async (response) => {
       if (!response.ok) throw new Error('Pokémon species unavailable');
-      const data: { evolution_chain: ApiResource; generation: ApiResource; varieties: { pokemon: ApiResource }[] } = await response.json();
+      const data: { evolution_chain: ApiResource; generation: ApiResource; varieties: { pokemon: ApiResource; is_default: boolean }[] } = await response.json();
       const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix'];
       const generation = roman.indexOf(data.generation.name.replace('generation-', '')) + 1;
-      return { chainUrl: data.evolution_chain.url, generation: Math.max(generation, 1), varieties: data.varieties.map(({ pokemon }) => pokemon) };
+      return {
+        chainUrl: data.evolution_chain.url,
+        generation: Math.max(generation, 1),
+        varieties: data.varieties.map(({ pokemon, is_default }) => ({ ...pokemon, is_default })),
+      };
     }).catch((error: unknown) => {
       speciesChainCache.delete(url);
       throw error;
@@ -204,12 +201,117 @@ function loadSpeciesChain(url: string): Promise<SpeciesEvolutionInfo> {
   return chain;
 }
 
+/** Version group names match PokeAPI `/version-group` names, including DLC groups. */
 const versionGroupSequence = [
   'red-blue', 'yellow', 'gold-silver', 'crystal', 'ruby-sapphire', 'emerald', 'firered-leafgreen',
   'diamond-pearl', 'platinum', 'heartgold-soulsilver', 'black-white', 'black-2-white-2', 'x-y',
   'omega-ruby-alpha-sapphire', 'sun-moon', 'ultra-sun-ultra-moon', 'lets-go-pikachu-lets-go-eevee',
-  'sword-shield', 'brilliant-diamond-shining-pearl', 'legends-arceus', 'scarlet-violet', 'teal-mask', 'indigo-disk', 'legends-z-a',
+  'sword-shield', 'the-isle-of-armor', 'the-crown-tundra', 'brilliant-diamond-shining-pearl',
+  'legends-arceus', 'scarlet-violet', 'the-teal-mask', 'the-indigo-disk', 'legends-za', 'mega-dimension',
 ];
+
+/** One source of truth for the generation that each game version group belongs to. */
+const GENERATION_BY_VERSION_GROUP: Record<string, number> = {
+  'red-blue': 1, yellow: 1, 'red-green-japan': 1, 'blue-japan': 1, 'gold-silver': 2, crystal: 2,
+  'ruby-sapphire': 3, emerald: 3, 'firered-leafgreen': 3, colosseum: 3, xd: 3,
+  'diamond-pearl': 4, platinum: 4, 'heartgold-soulsilver': 4,
+  'black-white': 5, 'black-2-white-2': 5, 'x-y': 6, 'omega-ruby-alpha-sapphire': 6,
+  'sun-moon': 7, 'ultra-sun-ultra-moon': 7, 'lets-go-pikachu-lets-go-eevee': 7,
+  'sword-shield': 8, 'the-isle-of-armor': 8, 'the-crown-tundra': 8,
+  'brilliant-diamond-shining-pearl': 8, 'legends-arceus': 8,
+  'scarlet-violet': 9, 'the-teal-mask': 9, 'the-indigo-disk': 9, 'legends-za': 9, 'mega-dimension': 9, champions: 9,
+};
+
+const VERSION_GROUPS: Record<string, string> = {
+  'red-blue': 'red-blue', yellow: 'yellow', frlg: 'firered-leafgreen', 'lets-go': 'lets-go-pikachu-lets-go-eevee',
+  'gold-silver': 'gold-silver', crystal: 'crystal', hgss: 'heartgold-soulsilver', 'ruby-sapphire': 'ruby-sapphire', emerald: 'emerald',
+  'omega-ruby-alpha-sapphire': 'omega-ruby-alpha-sapphire', 'diamond-pearl': 'diamond-pearl', platinum: 'platinum',
+  'brilliant-diamond-shining-pearl': 'brilliant-diamond-shining-pearl', 'black-white': 'black-white', 'black-2-white-2': 'black-2-white-2',
+  'x-y-central': 'x-y', 'x-y-coastal': 'x-y', 'x-y-mountain': 'x-y', 'sun-moon': 'sun-moon',
+  'ultra-sun-ultra-moon': 'ultra-sun-ultra-moon', 'sword-shield': 'sword-shield', 'isle-of-armor': 'sword-shield',
+  'crown-tundra': 'sword-shield', 'legends-arceus': 'legends-arceus', 'scarlet-violet': 'scarlet-violet',
+  'teal-mask': 'scarlet-violet', 'indigo-disk': 'scarlet-violet', 'legends-z-a': 'legends-za',
+  'mega-evolution': 'mega-dimension',
+};
+
+const DLC_VERSION_GROUPS: Record<string, string> = {
+  'isle-of-armor': 'the-isle-of-armor',
+  'crown-tundra': 'the-crown-tundra',
+  'teal-mask': 'the-teal-mask',
+  'indigo-disk': 'the-indigo-disk',
+};
+
+const VERSION_GROUP_TO_GAME: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  for (const [game, group] of Object.entries({ ...VERSION_GROUPS, ...DLC_VERSION_GROUPS })) {
+    if (!(group in map)) map[group] = game;
+  }
+  return map;
+})();
+
+const VERSION_GROUP_LABELS: Record<string, string> = {
+  'red-blue': 'Red & Blue', yellow: 'Yellow', 'gold-silver': 'Gold & Silver', crystal: 'Crystal',
+  'ruby-sapphire': 'Ruby & Sapphire', emerald: 'Emerald', 'firered-leafgreen': 'FireRed & LeafGreen',
+  'diamond-pearl': 'Diamond & Pearl', platinum: 'Platinum', 'heartgold-soulsilver': 'HeartGold & SoulSilver',
+  'black-white': 'Black & White', 'black-2-white-2': 'Black 2 & White 2', 'x-y': 'X & Y',
+  'omega-ruby-alpha-sapphire': 'Omega Ruby & Alpha Sapphire', 'sun-moon': 'Sun & Moon',
+  'ultra-sun-ultra-moon': 'Ultra Sun & Ultra Moon', 'lets-go-pikachu-lets-go-eevee': "Let's Go, Pikachu! & Let's Go, Eevee!",
+  'sword-shield': 'Sword & Shield', 'brilliant-diamond-shining-pearl': 'Brilliant Diamond & Shining Pearl',
+  'legends-arceus': 'Legends: Arceus', 'scarlet-violet': 'Scarlet & Violet',
+  'the-isle-of-armor': 'The Isle of Armor', 'the-crown-tundra': 'The Crown Tundra',
+  'the-teal-mask': 'The Teal Mask', 'the-indigo-disk': 'The Indigo Disk',
+  'legends-za': 'Legends: Z-A', 'mega-dimension': 'Mega Evolution',
+};
+
+const REGIONAL_FORM_GAMES: Record<string, string[]> = {
+  alola: ['lets-go-pikachu-lets-go-eevee', 'sun-moon', 'ultra-sun-ultra-moon', 'sword-shield', 'the-isle-of-armor', 'the-crown-tundra', 'scarlet-violet', 'the-teal-mask', 'the-indigo-disk', 'legends-za', 'mega-dimension'],
+  galar: ['sword-shield', 'the-isle-of-armor', 'the-crown-tundra', 'scarlet-violet', 'the-teal-mask', 'the-indigo-disk', 'legends-za', 'mega-dimension'],
+  hisui: ['legends-arceus', 'scarlet-violet', 'the-teal-mask', 'the-indigo-disk', 'legends-za', 'mega-dimension'],
+  paldea: ['scarlet-violet', 'the-teal-mask', 'the-indigo-disk', 'legends-za', 'mega-dimension'],
+};
+
+const REGIONAL_FORM_GENERATION: Record<string, number> = { alola: 7, galar: 8, hisui: 8, paldea: 9 };
+
+const EV_STAT_LABELS: Record<string, string> = {
+  hp: 'HP', attack: 'Atk', defense: 'Def',
+  'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'Spe',
+  Atak: 'Atk', Obrona: 'Def', 'Atak spec.': 'SpA', 'Obrona spec.': 'SpD', 'Szybkość': 'Spe',
+};
+
+const TIME_OF_DAY_LABELS: Record<string, string> = { day: 'Dzień', night: 'Noc', dusk: 'Zmierzch', 'full-moon': 'Pełnia' };
+
+const MOVE_CATEGORY_LABELS: Record<MoveCategory, string> = { physical: 'Physical', special: 'Special', status: 'Status' };
+
+interface PokemonMovesApi {
+  moves: {
+    move: { name: string; url: string };
+    version_group_details: {
+      level_learned_at: number;
+      move_learn_method: { name: string };
+      version_group: { name: string };
+    }[];
+  }[];
+}
+
+const pokemonMovesCache = new Map<string, Promise<PokemonMovesApi>>();
+
+/** Move lists are shared by the paid and the era based views, so fetch them once per Pokémon. */
+function loadPokemonMoves(id: string): Promise<PokemonMovesApi> {
+  let data = pokemonMovesCache.get(id);
+  if (!data) {
+    data = fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(id)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Pokémon data unavailable');
+        return (await response.json()) as PokemonMovesApi;
+      })
+      .catch((error: unknown) => {
+        pokemonMovesCache.delete(id);
+        throw error;
+      });
+    pokemonMovesCache.set(id, data);
+  }
+  return data;
+}
 
 function loadMoveDetails(url: string): Promise<MoveDetails> {
   let details = moveDetailsCache.get(url);
@@ -255,12 +357,15 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         </div>
       </header>
 
-      <section class="filter-bar" aria-label="Wyszukiwarka">
-        <label class="search-box"
-          ><span>⌕</span
+      <section class="filter-bar" role="search" aria-label="Wyszukiwarka">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+          </span
           ><input
             #searchInput
             type="search"
+            aria-label="Szukaj według nazwy lub numeru"
             placeholder="Szukaj według nazwy lub numeru"
             [value]="search()"
             (input)="search.set($any($event.target).value)"
@@ -273,33 +378,38 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
               aria-label="Wyczyść wyszukiwanie"
               (click)="clearSearch(searchInput)"
             >×</button>
-          }</label>
+          }
+        </div>
       </section>
+      @if (!detailsOnly()) {
+        <h2 class="sr-only">Lista Pokémonów</h2>
+        <p class="sr-only" role="status" aria-live="polite">Liczba wyników: {{ filteredPokemon().length }}</p>
+      }
 
       <section class="pokemon-grid" aria-label="Lista Pokémonów">
-        @for (pokemon of filteredPokemon(); track pokemon.sprite) {
+        @for (pokemon of filteredPokemon(); track pokemon.sprite; let index = $index) {
           @let favorite = isFavorite(pokemon);
-          <article
-            class="pokemon-card"
-            tabindex="0"
-            (click)="openDetails(pokemon)"
-            (keydown.enter)="openDetails(pokemon)"
-            (keydown.space)="openDetails(pokemon); $event.preventDefault()"
-          >
+          <article class="pokemon-card">
+            <button
+              type="button"
+              class="card-open"
+              (click)="openDetails(pokemon)"
+              [attr.aria-label]="'Otwórz szczegóły: ' + pokemon.name"
+            ></button>
             <div class="card-top">
               <span class="dex-number">{{ pokemon.dex }}</span><button
                 type="button"
                 class="favorite-button"
-                [attr.aria-label]="favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'"
+                [attr.aria-label]="(favorite ? 'Usuń z ulubionych: ' : 'Dodaj do ulubionych: ') + pokemon.name"
                 [attr.aria-pressed]="favorite"
                 [class.is-favorite]="favorite"
-                (click)="$event.stopPropagation(); favoriteToggled.emit(pokemonId(pokemon))"
+                (click)="favoriteToggled.emit(pokemonId(pokemon))"
               >
                 {{ favorite ? '♥' : '♡' }}
               </button>
             </div>
             <div class="pokemon-art">
-              <span class="art-glow"></span><img [src]="pokemon.sprite" [alt]="pokemon.name" loading="lazy" decoding="async" />
+              <span class="art-glow"></span><img [src]="pokemon.sprite" [alt]="pokemon.name" [attr.loading]="index < 6 ? 'eager' : 'lazy'" [attr.fetchpriority]="index === 0 ? 'high' : null" decoding="async" (error)="onSpriteError($event)" />
             </div>
             <div class="pokemon-info">
               <h3>{{ pokemon.name }}</h3>
@@ -309,7 +419,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                 }
               </div>
             </div>
-            <div class="ev-yield-inline" aria-label="EV za pokonanie">
+            <div class="ev-yield-inline" role="group" aria-label="EV za pokonanie">
               @for (entry of pokemon.evYield ?? []; track entry.stat) {
                 <span class="ev-yield-value">+{{ entry.amount }} {{ evStatLabel(entry.stat) }}</span>
               }
@@ -327,11 +437,19 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
           </article>
         } @empty {
           <div class="empty-state">
-            <span>◌</span>
-            @if (game().id === 'recent') {
+            <span class="empty-icon" aria-hidden="true">
+              @if (game().id === 'recent') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+              } @else if (game().id === 'favorites') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2s-7.2-4.5-7.2-9.3A4.2 4.2 0 0 1 12 8.3a4.2 4.2 0 0 1 7.2 2.6c0 4.8-7.2 9.3-7.2 9.3z" /></svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+              }
+            </span>
+            @if (!pokemonList().length && game().id === 'recent') {
               <h3>Historia jest pusta</h3>
               <p>Otwórz szczegóły Pokémona, aby dodać go do historii.</p>
-            } @else if (game().id === 'favorites') {
+            } @else if (!pokemonList().length && game().id === 'favorites') {
               <h3>Nie masz jeszcze ulubionych</h3>
               <p>Dodaj Pokémona do ulubionych, klikając serce na jego karcie.</p>
             } @else {
@@ -352,21 +470,21 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
               [src]="detailSprite(pokemon)"
               [alt]="showShiny() ? 'Shiny ' + pokemon.name : pokemon.name"
               decoding="async"
-              (error)="onDetailSpriteError()"
+              (error)="onDetailSpriteError($event)"
             />
             <button type="button" class="shiny-toggle" [class.active]="showShiny()" [attr.aria-label]="showShiny() ? 'Pokaż zwykłego Pokémona' : 'Pokaż shiny Pokémona'" [attr.aria-pressed]="showShiny()" [title]="showShiny() ? 'Pokaż zwykłą wersję' : 'Pokaż wersję shiny'" (click)="showShiny.update((value) => !value)">
               <span aria-hidden="true">✨</span>
             </button>
-            @if (regionalFormOptions().length > 1) {
-              <div class="regional-form-switcher" role="group" aria-label="Wybierz formę Pokémona">
-                @for (form of regionalFormOptions(); track form.name) {
-                  <button type="button" [class.active]="selectedRegionalForm() === form.name" [attr.aria-pressed]="selectedRegionalForm() === form.name" (click)="selectRegionalForm(form.name)">
-                    {{ form.label }}
-                  </button>
-                }
-              </div>
-            }
           </div>
+          @if (regionalFormOptions().length > 1) {
+            <div class="regional-form-switcher" role="group" aria-label="Wybierz formę Pokémona">
+              @for (form of regionalFormOptions(); track form.name) {
+                <button type="button" [class.active]="selectedRegionalForm() === form.name" [attr.aria-pressed]="selectedRegionalForm() === form.name" (click)="selectRegionalForm(form.name)">
+                  {{ form.label }}
+                </button>
+              }
+            </div>
+          }
           <div class="detail-title">
             <p>Pokémon</p>
             <h2 id="detailTitle">{{ pokemon.name }}</h2>
@@ -455,8 +573,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
             }
             <ng-template #evolutionNode let-node>
               <div class="evolution-tree-node" [class.is-current]="node.isCurrent">
-                <button type="button" class="evolution-card" (click)="openEvolution(node)" [attr.aria-label]="'Otwórz szczegóły: ' + node.name">
-                  <img [src]="node.pokemon.sprite" [alt]="node.name" loading="lazy" />
+                <button type="button" class="evolution-card" (click)="openEvolution(node)" [attr.aria-label]="evolutionCardLabel('Otwórz szczegóły: ', node)">
+                  <img [src]="node.pokemon.sprite" [alt]="node.name" loading="lazy" (error)="onSpriteError($event)" />
                   <span class="evolution-info">
                     <strong>{{ node.name }}</strong>
                     @if (node.formLabel) { <small class="evolution-form">{{ node.formLabel }}</small> }
@@ -470,8 +588,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                     <p>Mega Ewolucje</p>
                     <div class="evolution-list mega-list">
                       @for (mega of node.megaForms; track mega.pokemon.sprite) {
-                        <button type="button" class="evolution-card mega-card" [class.is-current]="mega.isCurrent" (click)="openEvolution(mega)" [attr.aria-label]="'Otwórz szczegóły Mega Ewolucji: ' + mega.name">
-                            <img [src]="mega.pokemon.sprite" [alt]="mega.name" loading="lazy" />
+                        <button type="button" class="evolution-card mega-card" [class.is-current]="mega.isCurrent" (click)="openEvolution(mega)" [attr.aria-label]="evolutionCardLabel('Otwórz szczegóły Mega Ewolucji: ', mega)">
+                            <img [src]="mega.pokemon.sprite" [alt]="mega.name" loading="lazy" (error)="onSpriteError($event)" />
                             <span class="evolution-info">
                               <strong>{{ mega.name }}</strong>
                               <small class="mega-badge">MEGA</small>
@@ -488,11 +606,12 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
                     <p>Gigantamax</p>
                     <div class="evolution-list mega-list">
                       @for (gigantamax of node.gigantamaxForms; track gigantamax.pokemon.sprite) {
-                        <button type="button" class="evolution-card gigantamax-card" [class.is-current]="gigantamax.isCurrent" (click)="openEvolution(gigantamax)" [attr.aria-label]="'Otwórz szczegóły formy Gigantamax: ' + gigantamax.name">
-                          <img [src]="gigantamax.pokemon.sprite" [alt]="gigantamax.name + ' Gigantamax'" loading="lazy" />
+                        <button type="button" class="evolution-card gigantamax-card" [class.is-current]="gigantamax.isCurrent" (click)="openEvolution(gigantamax)" [attr.aria-label]="evolutionCardLabel('Otwórz szczegóły formy Gigantamax: ', gigantamax)">
+                          <img [src]="gigantamax.pokemon.sprite" [alt]="gigantamax.name + ' Gigantamax'" loading="lazy" (error)="onSpriteError($event)" />
                           <span class="evolution-info">
                             <strong>{{ gigantamax.name }}</strong>
                             <small class="gigantamax-badge">GIGANTAMAX</small>
+                            @if (gigantamax.formLabel) { <small>{{ gigantamax.formLabel }}</small> }
                           </span>
                         </button>
                       }
@@ -525,7 +644,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
             } @else if (movesError()) {
               <p>Nie udało się wczytać ataków. Spróbuj ponownie później.</p>
             } @else if (moves().length) {
-              <div class="moves-list">
+              <div class="moves-list" role="region" tabindex="0" aria-label="Lista ataków">
                 @for (move of moves(); track move.name) {
                   <div class="move-row">
                     <span class="move-type">@if (move.type) { <app-type-badge [type]="move.type" [size]="16" /> }</span>
@@ -639,6 +758,15 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         color: #8dbfff;
         font-size: 20px;
       }
+      .search-icon {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+      }
+      .search-icon svg {
+        width: 18px;
+        height: 18px;
+      }
       .search-box input {
         flex: 1;
         min-width: 0;
@@ -702,6 +830,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         gap: 8px;
       }
       .pokemon-card {
+        position: relative;
         min-width: 0;
         min-height: 0;
         content-visibility: auto;
@@ -728,6 +857,23 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         outline: 2px solid #8dbfff;
         outline-offset: 2px;
       }
+      .card-open {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        padding: 0;
+        border: 0;
+        border-radius: inherit;
+        background: transparent;
+        cursor: pointer;
+      }
+      .card-open:focus-visible {
+        outline: none;
+      }
+      .pokemon-card:has(.card-open:focus-visible) {
+        outline: 2px solid #8dbfff;
+        outline-offset: 2px;
+      }
       .card-top {
         grid-column: 1;
         height: 62px;
@@ -745,6 +891,8 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         font-variant-numeric: tabular-nums;
       }
       .favorite-button {
+        position: relative;
+        z-index: 2;
         width: 26px;
         height: 26px;
         border: 1px solid transparent;
@@ -779,7 +927,7 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
         width: 58px;
         height: 58px;
         object-fit: contain;
-        image-rendering: auto;
+        image-rendering: pixelated;
         position: relative;
         z-index: 2;
       }
@@ -843,6 +991,14 @@ function loadMoveDetails(url: string): Promise<MoveDetails> {
       .empty-state span {
         font-size: 40px;
         color: #8dbfff;
+      }
+      .empty-state .empty-icon {
+        display: grid;
+        place-items: center;
+      }
+      .empty-state .empty-icon svg {
+        width: 34px;
+        height: 34px;
       }
       .empty-state h3 {
         margin: 10px 0 4px;
@@ -995,26 +1151,18 @@ export class SerebiiTable implements OnDestroy {
   private evolutionRequest = 0;
   private regionalFormRequest = 0;
   private preservedEraValue = '';
+  private lastGameId = '';
   private detailWasOpen = false;
   private previouslyFocused: HTMLElement | null = null;
   private savedScrollY = 0;
   private readonly detailPanel = viewChild<ElementRef<HTMLElement>>('detailPanel');
   private readonly detailClose = viewChild<ElementRef<HTMLButtonElement>>('detailClose');
-  private readonly pokemonIdCache = new Map<string, string>();
-  private readonly versionGroups: Record<string, string> = {
-    'red-blue': 'red-blue', yellow: 'yellow', frlg: 'firered-leafgreen', 'lets-go': 'lets-go-pikachu-lets-go-eevee',
-    'gold-silver': 'gold-silver', crystal: 'crystal', hgss: 'heartgold-soulsilver', 'ruby-sapphire': 'ruby-sapphire', emerald: 'emerald',
-    'omega-ruby-alpha-sapphire': 'omega-ruby-alpha-sapphire', 'diamond-pearl': 'diamond-pearl', platinum: 'platinum',
-    'brilliant-diamond-shining-pearl': 'brilliant-diamond-shining-pearl', 'black-white': 'black-white', 'black-2-white-2': 'black-2-white-2',
-    'x-y-central': 'x-y', 'x-y-coastal': 'x-y', 'x-y-mountain': 'x-y', 'sun-moon': 'sun-moon',
-    'ultra-sun-ultra-moon': 'ultra-sun-ultra-moon', 'sword-shield': 'sword-shield', 'isle-of-armor': 'sword-shield',
-    'crown-tundra': 'sword-shield', 'legends-arceus': 'legends-arceus', 'scarlet-violet': 'scarlet-violet',
-    'teal-mask': 'scarlet-violet', 'indigo-disk': 'scarlet-violet', 'legends-z-a': 'legends-za',
-    'mega-evolution': 'mega-dimension',
-  };
+  private readonly versionGroups = VERSION_GROUPS;
+  readonly requiresGameChoice = computed(() => !VERSION_GROUPS[this.game().id]);
 
-  requiresGameChoice(): boolean {
-    return !this.versionGroups[this.game().id];
+  /** DLC games use separate version groups for evolution details; move data stays on the base game group. */
+  private evolutionVersionGroup(gameId: string): string | undefined {
+    return DLC_VERSION_GROUPS[gameId] ?? this.versionGroups[gameId];
   }
 
   constructor() {
@@ -1026,6 +1174,19 @@ export class SerebiiTable implements OnDestroy {
         this.selectedMoveEraId.set('');
         this.detailVisibility.emit(true);
       }
+    });
+    // A new Pokédex must not keep a filter that has no matching Pokémon in it.
+    effect(() => {
+      const gameId = this.game().id;
+      if (gameId === this.lastGameId) return;
+      this.lastGameId = gameId;
+      this.search.set('');
+      this.selectedType.set('All');
+    });
+    effect(() => {
+      const types = this.availableTypes();
+      const selected = this.selectedType();
+      if (selected !== 'All' && !types.includes(selected)) this.selectedType.set('All');
     });
     effect(() => {
       const pokemon = this.selectedPokemon();
@@ -1062,8 +1223,10 @@ export class SerebiiTable implements OnDestroy {
     });
     effect(() => {
       const selected = this.selectedPokemon();
-      const refreshed = this.pokemonList().find((pokemon) => pokemon.sprite === selected?.sprite);
-      if (selected && !selected.evYield && refreshed?.evYield) this.selectedPokemon.set(refreshed);
+      if (!selected || selected.evYield) return;
+      const id = this.pokemonId(selected);
+      const refreshed = this.pokemonList().find((pokemon) => this.pokemonId(pokemon) === id);
+      if (refreshed?.evYield) this.selectedPokemon.set(refreshed);
     });
     effect(() => {
       const open = !!this.selectedPokemon();
@@ -1150,23 +1313,12 @@ export class SerebiiTable implements OnDestroy {
     this.movesLoading.set(true);
     this.movesError.set(false);
     try {
-      const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${this.pokemonId(pokemon)}`);
-      if (!response.ok) throw new Error('Pokémon data unavailable');
-      const data: { moves: { move: { name: string; url: string }; version_group_details: { level_learned_at: number; move_learn_method: { name: string }; version_group: { name: string } }[] }[] } = await response.json();
+      const data = await loadPokemonMoves(this.pokemonId(pokemon));
       if (request !== this.moveRequest) return;
-      const generations: Record<string, number> = {
-        'red-blue': 1, yellow: 1, 'gold-silver': 2, crystal: 2,
-        'ruby-sapphire': 3, emerald: 3, 'firered-leafgreen': 3,
-        'diamond-pearl': 4, platinum: 4, 'heartgold-soulsilver': 4,
-        'black-white': 5, 'black-2-white-2': 5, 'x-y': 6, 'omega-ruby-alpha-sapphire': 6,
-        'sun-moon': 7, 'ultra-sun-ultra-moon': 7, 'lets-go-pikachu-lets-go-eevee': 7,
-        'sword-shield': 8, 'legends-arceus': 8, 'brilliant-diamond-shining-pearl': 8,
-        'scarlet-violet': 9, 'legends-z-a': 9,
-      };
       const byGeneration = new Map<number, Map<string, { level: number; url: string }>>();
       for (const entry of data.moves) {
         for (const detail of entry.version_group_details) {
-          const generation = generations[detail.version_group.name];
+          const generation = GENERATION_BY_VERSION_GROUP[detail.version_group.name];
           if (!generation || detail.move_learn_method.name !== 'level-up') continue;
           const moves = byGeneration.get(generation) ?? new Map<string, { level: number; url: string }>();
           const name = entry.move.name;
@@ -1178,7 +1330,7 @@ export class SerebiiTable implements OnDestroy {
       const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
       const snapshots = [...byGeneration.entries()].sort(([a], [b]) => a - b).map(([generation, moves]) => ({
         generation,
-        moves: [...moves.entries()].map(([slug, move]) => ({ name: this.formatMoveName(slug), level: move.level, url: move.url })).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)),
+        moves: [...moves.entries()].map(([slug, move]) => ({ name: formatResource(slug), level: move.level, url: move.url })).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)),
       }));
       const eras: { id: string; label: string; moves: MoveDisplayEntry[] }[] = [];
       for (const snapshot of snapshots) {
@@ -1210,15 +1362,19 @@ export class SerebiiTable implements OnDestroy {
     this.movesLoading.set(true);
     this.movesError.set(false);
     try {
-      const id = this.pokemonId(pokemon);
-      const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
-      if (!response.ok) throw new Error('Pokémon API unavailable');
-      const data: { moves: { move: { name: string; url: string }; version_group_details: { level_learned_at: number; move_learn_method: { name: string }; version_group: { name: string } }[] }[] } = await response.json();
+      const data = await loadPokemonMoves(this.pokemonId(pokemon));
       if (request !== this.moveRequest) return;
-      const moves = data.moves.flatMap(({ move, version_group_details }) => {
+      const movesByName = new Map<string, MoveDisplayEntry>();
+      for (const { move, version_group_details } of data.moves) {
         const detail = version_group_details.find((item) => item.version_group.name === versionGroup && item.move_learn_method.name === 'level-up');
-        return detail ? [{ name: this.formatMoveName(move.name), level: detail.level_learned_at, url: move.url }] : [];
-      }).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+        if (!detail) continue;
+        const name = formatResource(move.name);
+        const previous = movesByName.get(name);
+        if (!previous || detail.level_learned_at < previous.level) {
+          movesByName.set(name, { name, level: detail.level_learned_at, url: move.url });
+        }
+      }
+      const moves = [...movesByName.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
       this.moves.set(moves);
       await this.enrichMoves(moves, request);
     } catch {
@@ -1251,7 +1407,7 @@ export class SerebiiTable implements OnDestroy {
   }
 
   moveCategoryLabel(category: MoveCategory): string {
-    return category === 'physical' ? 'Physical' : category === 'special' ? 'Special' : 'Status';
+    return MOVE_CATEGORY_LABELS[category];
   }
 
   private async loadEvolution(pokemon: PokemonEntry, gameId: string): Promise<void> {
@@ -1268,7 +1424,7 @@ export class SerebiiTable implements OnDestroy {
       const root = await loadEvolutionChain(species.chainUrl);
       if (request !== this.evolutionRequest) return;
       const pathForm = this.regionalFormOnPathTo(root, current.species.name);
-      const region = this.regionalRegion(current.name) ?? this.regionalRegion(pathForm ?? '');
+      const region = regionalFormRegion(current.name) ?? regionalFormRegion(pathForm ?? '');
       const rootSpecies = await loadSpeciesChain(root.species.url);
       const regionalRootForm = region
         ? rootSpecies.varieties.find(({ name }) => name === `${root.species.name}-${region}`)?.name
@@ -1287,7 +1443,7 @@ export class SerebiiTable implements OnDestroy {
           this.selectSharedEra(era.id);
         }
       } else {
-        const versionGroup = this.versionGroups[gameId];
+        const versionGroup = this.evolutionVersionGroup(gameId);
         const generation = this.generationForVersionGroup(versionGroup) ?? 9;
         const tree = await this.buildEvolutionTree(root, rootForm, '', current, versionGroup, gameId, generation, request);
         if (request !== this.evolutionRequest) return;
@@ -1307,19 +1463,10 @@ export class SerebiiTable implements OnDestroy {
     debutGeneration: number,
     request: number,
   ): Promise<EvolutionEra[]> {
-    const generationByGroup: Record<string, number> = {
-      'red-blue': 1, yellow: 1, 'gold-silver': 2, crystal: 2,
-      'ruby-sapphire': 3, emerald: 3, 'firered-leafgreen': 3,
-      'diamond-pearl': 4, platinum: 4, 'heartgold-soulsilver': 4,
-      'black-white': 5, 'black-2-white-2': 5, 'x-y': 6, 'omega-ruby-alpha-sapphire': 6,
-      'sun-moon': 7, 'ultra-sun-ultra-moon': 7, 'lets-go-pikachu-lets-go-eevee': 7,
-      'sword-shield': 8, 'brilliant-diamond-shining-pearl': 8, 'legends-arceus': 8,
-      'scarlet-violet': 9, 'teal-mask': 9, 'indigo-disk': 9, 'legends-z-a': 9,
-    };
     const pathForm = this.regionalFormOnPathTo(root, current.species.name);
-    const regionalIdentity = this.regionalRegion(current.name) ? current.name : pathForm;
+    const regionalIdentity = regionalFormRegion(current.name) ? current.name : pathForm;
     const eligibleGroups = versionGroupSequence.flatMap((group) => {
-      const generation = generationByGroup[group];
+      const generation = GENERATION_BY_VERSION_GROUP[group];
       const gameId = this.versionGroupIdFor(group);
       if (!gameId || !generation || generation < debutGeneration) return [];
       if (regionalIdentity && !this.regionalFormAvailable(regionalIdentity, group, generation)) return [];
@@ -1337,17 +1484,16 @@ export class SerebiiTable implements OnDestroy {
       signatures.add(snapshot.signature);
       distinctPerGeneration.set(snapshot.generation, signatures);
     }
-    const runs: { start: typeof snapshots[number]; end: typeof snapshots[number]; groups: string[] }[] = [];
+    const runs: { start: typeof snapshots[number]; end: typeof snapshots[number] }[] = [];
     for (const snapshot of snapshots) {
       const previous = runs.at(-1);
       if (previous && previous.end.signature === snapshot.signature) {
         previous.end = snapshot;
-        previous.groups.push(snapshot.group);
       } else {
-        runs.push({ start: snapshot, end: snapshot, groups: [snapshot.group] });
+        runs.push({ start: snapshot, end: snapshot });
       }
     }
-    return runs.map(({ start, end, groups }) => {
+    return runs.map(({ start, end }) => {
       const label = start.generation === 8 && end.generation === 9
         ? 'Gen. IX'
         : start.generation === end.generation
@@ -1418,36 +1564,16 @@ export class SerebiiTable implements OnDestroy {
   }
 
   private versionGroupIdFor(group: string): string | undefined {
-    return Object.entries(this.versionGroups).find(([, value]) => value === group)?.[0];
+    return VERSION_GROUP_TO_GAME[group];
   }
 
   private versionGroupLabel(group: string): string {
-    const labels: Record<string, string> = {
-      'red-blue': 'Red & Blue', yellow: 'Yellow', 'gold-silver': 'Gold & Silver', crystal: 'Crystal',
-      'ruby-sapphire': 'Ruby & Sapphire', emerald: 'Emerald', 'firered-leafgreen': 'FireRed & LeafGreen',
-      'diamond-pearl': 'Diamond & Pearl', platinum: 'Platinum', 'heartgold-soulsilver': 'HeartGold & SoulSilver',
-      'black-white': 'Black & White', 'black-2-white-2': 'Black 2 & White 2', 'x-y': 'X & Y',
-      'omega-ruby-alpha-sapphire': 'Omega Ruby & Alpha Sapphire', 'sun-moon': 'Sun & Moon',
-      'ultra-sun-ultra-moon': 'Ultra Sun & Ultra Moon', 'lets-go-pikachu-lets-go-eevee': "Let's Go, Pikachu! & Let's Go, Eevee!",
-      'sword-shield': 'Sword & Shield', 'brilliant-diamond-shining-pearl': 'Brilliant Diamond & Shining Pearl',
-      'legends-arceus': 'Legends: Arceus', 'scarlet-violet': 'Scarlet & Violet', 'teal-mask': 'Teal Mask',
-      'indigo-disk': 'Indigo Disk', 'legends-z-a': 'Legends: Z-A',
-    };
-    return labels[group] ?? this.formatResource(group);
+    return VERSION_GROUP_LABELS[group] ?? formatResource(group);
   }
 
   private generationForVersionGroup(versionGroup: string | undefined): number | undefined {
     if (!versionGroup) return undefined;
-    const generationByGroup: Record<string, number> = {
-      'red-blue': 1, yellow: 1, 'gold-silver': 2, crystal: 2,
-      'ruby-sapphire': 3, emerald: 3, 'firered-leafgreen': 3,
-      'diamond-pearl': 4, platinum: 4, 'heartgold-soulsilver': 4,
-      'black-white': 5, 'black-2-white-2': 5, 'x-y': 6, 'omega-ruby-alpha-sapphire': 6,
-      'sun-moon': 7, 'ultra-sun-ultra-moon': 7, 'lets-go-pikachu-lets-go-eevee': 7,
-      'sword-shield': 8, 'brilliant-diamond-shining-pearl': 8, 'legends-arceus': 8,
-      'scarlet-violet': 9, 'teal-mask': 9, 'indigo-disk': 9, 'legends-z-a': 9,
-    };
-    return generationByGroup[versionGroup];
+    return GENERATION_BY_VERSION_GROUP[versionGroup];
   }
 
   private async buildEvolutionTree(
@@ -1494,8 +1620,8 @@ export class SerebiiTable implements OnDestroy {
           const form = await loadMegaForm(name);
           if (!form.is_mega) return null;
           const mega = await loadEvolutionPokemon(form.pokemon.name);
-          const formLabel = form.form_name ? this.formatResource(form.form_name) : this.evolutionFormLabel(mega);
-          const condition = form.trigger_conditions.map((trigger) => trigger.name ? `Kamień: ${this.formatResource(trigger.name)}` : this.formatResource(trigger.trigger)).join(' · ') || 'Mega Ewolucja';
+          const formLabel = form.form_name ? formatResource(form.form_name) : this.evolutionFormLabel(mega);
+          const condition = form.trigger_conditions.map((trigger) => trigger.name ? `Kamień: ${formatResource(trigger.name)}` : formatResource(trigger.trigger)).join(' · ') || 'Mega Ewolucja';
           return {
             pokemon: this.evolutionEntry(mega),
             name: this.evolutionDisplayName(mega),
@@ -1511,17 +1637,18 @@ export class SerebiiTable implements OnDestroy {
       node.megaForms = megaForms.filter((form): form is EvolutionCard => form !== null);
     }
 
-    if (versionGroup === 'sword-shield') {
-      const candidates = gigantamaxFormsBySpecies[link.species.name] ?? [];
-      const gigantamaxForms: (EvolutionCard | null)[] = await Promise.all(candidates.map(async (form) => {
+    if (versionGroup && ['sword-shield', 'the-isle-of-armor', 'the-crown-tundra'].includes(versionGroup)) {
+      const gigantamaxNames = await loadGigantamaxNames();
+      const speciesPrefix = `${link.species.name}-`;
+      const candidates = gigantamaxNames.filter((name) => name.startsWith(speciesPrefix));
+      const gigantamaxForms: (EvolutionCard | null)[] = await Promise.all(candidates.map(async (name) => {
         try {
-          const gigantamax = form.pokemon === data.name ? data : await loadEvolutionPokemon(form.pokemon);
-          const entry = this.evolutionEntry(gigantamax);
-          entry.sprite = `https://play.pokemonshowdown.com/sprites/home/${form.sprite}.png`;
+          const gigantamax = await loadEvolutionPokemon(name);
+          const suffix = name.slice(speciesPrefix.length).replace(/(?:^|-)gmax$/, '');
           return {
-            pokemon: entry,
+            pokemon: this.evolutionEntry(gigantamax),
             name: this.evolutionDisplayName(gigantamax),
-            formLabel: form.label ? `${form.label} · Gigantamax` : 'Gigantamax',
+            formLabel: suffix ? formatResource(suffix) : '',
             condition: 'Forma Gigantamax',
             isCurrent: gigantamax.name === current.name,
           } satisfies EvolutionCard;
@@ -1537,22 +1664,36 @@ export class SerebiiTable implements OnDestroy {
     for (const child of link.evolves_to) {
       const childSpecies = await loadSpeciesChain(child.species.url);
       if (childSpecies.generation > generation) continue;
-      const details = this.applicableEvolutionDetails(child.evolution_details, versionGroup);
+      let details = this.applicableEvolutionDetails(child.evolution_details, versionGroup);
+      const appliesToForm = (list: EvolutionDetail[]) =>
+        list.some((detail) => !detail.required_pokemon_form || detail.required_pokemon_form.name === data.name);
+      if (!appliesToForm(details)) {
+        // DLC details can belong only to another form; use the base game methods then.
+        const baseGroup = this.versionGroups[gameId];
+        if (baseGroup && baseGroup !== versionGroup) {
+          const baseDetails = this.applicableEvolutionDetails(child.evolution_details, baseGroup);
+          if (appliesToForm(baseDetails)) details = baseDetails;
+        }
+      }
       if (!details.length) continue;
+      // Keep methods for the current form. If none apply, keep all methods and show the form requirement.
+      const compatibleDetails = details.filter((detail) =>
+        !detail.required_pokemon_form || detail.required_pokemon_form.name === data.name,
+      );
+      if (compatibleDetails.length) details = compatibleDetails;
       const choices = new Map<string, { form: string; condition: string }>();
       for (const detail of details) {
-        if (detail.required_pokemon_form && detail.required_pokemon_form.name !== data.name) continue;
-        const sourceRegion = this.regionalRegion(data.name);
+        const sourceRegion = regionalFormRegion(data.name);
         const targetRegion = detail.evolved_pokemon_form
-          ? this.regionalRegion(detail.evolved_pokemon_form.name)
+          ? regionalFormRegion(detail.evolved_pokemon_form.name)
           : undefined;
         if (sourceRegion && targetRegion && sourceRegion !== targetRegion) continue;
         let form = detail.evolved_pokemon_form?.name ?? child.species.name;
-        const regionalRegion = this.regionalRegion(data.name);
-        const matchingRegionalForm = regionalRegion
-          ? childSpecies.varieties.find((variety) => variety.name === `${child.species.name}-${regionalRegion}`)
+        const sourceRegionName = regionalFormRegion(data.name);
+        const matchingRegionalForm = sourceRegionName
+          ? childSpecies.varieties.find((variety) => variety.name === `${child.species.name}-${sourceRegionName}`)
           : undefined;
-        if (regionalRegion && form === child.species.name && matchingRegionalForm) form = matchingRegionalForm.name;
+        if (sourceRegionName && form === child.species.name && matchingRegionalForm) form = matchingRegionalForm.name;
         const edgeCondition = this.evolutionCondition(detail, true);
         choices.set(`${form}|${edgeCondition}`, { form, condition: edgeCondition });
       }
@@ -1592,7 +1733,7 @@ export class SerebiiTable implements OnDestroy {
           const regionalForm = [
             detail.required_pokemon_form?.name,
             detail.evolved_pokemon_form?.name,
-          ].find((name): name is string => !!name && !!this.regionalRegion(name));
+          ].find((name): name is string => !!name && regionalFormRegion(name) !== null);
           return findPaths(child, regionalForm ?? form);
         });
       });
@@ -1605,30 +1746,20 @@ export class SerebiiTable implements OnDestroy {
 
   private megaEvolutionsAvailable(gameId: string): boolean {
     if (gameId === 'mega-evolution') return true;
-    return ['x-y', 'omega-ruby-alpha-sapphire', 'sun-moon', 'ultra-sun-ultra-moon', 'lets-go-pikachu-lets-go-eevee', 'legends-z-a']
+    return ['x-y', 'omega-ruby-alpha-sapphire', 'sun-moon', 'ultra-sun-ultra-moon', 'lets-go-pikachu-lets-go-eevee', 'legends-za']
       .includes(this.versionGroups[gameId] ?? '');
   }
 
   private regionalFormAvailable(name: string, versionGroup: string | undefined, generation: number): boolean {
-    const region = this.regionalRegion(name);
+    const region = regionalFormRegion(name);
     if (!region || generation < (this.regionalFormGeneration(name) ?? 1)) return false;
     if (!versionGroup) return true;
-    const gamesByRegion: Record<string, string[]> = {
-      alola: ['lets-go-pikachu-lets-go-eevee', 'sun-moon', 'ultra-sun-ultra-moon', 'sword-shield', 'scarlet-violet', 'teal-mask', 'indigo-disk', 'legends-z-a'],
-      galar: ['sword-shield', 'scarlet-violet', 'teal-mask', 'indigo-disk', 'legends-z-a'],
-      hisui: ['legends-arceus', 'scarlet-violet', 'teal-mask', 'indigo-disk', 'legends-z-a'],
-      paldea: ['scarlet-violet', 'teal-mask', 'indigo-disk', 'legends-z-a'],
-    };
-    return gamesByRegion[region].includes(versionGroup);
-  }
-
-  private regionalRegion(name: string): string | undefined {
-    return ['alola', 'galar', 'hisui', 'paldea'].find((region) => new RegExp(`-${region}(?:-|$)`).test(name));
+    return (REGIONAL_FORM_GAMES[region] ?? []).includes(versionGroup);
   }
 
   private regionalFormGeneration(name: string): number | undefined {
-    const region = this.regionalRegion(name);
-    return ({ alola: 7, galar: 8, hisui: 8, paldea: 9 } as Record<string, number>)[region ?? ''];
+    const region = regionalFormRegion(name);
+    return region ? REGIONAL_FORM_GENERATION[region] : undefined;
   }
 
   private evolutionCondition(detail: EvolutionDetail, includeRequiredForm: boolean): string {
@@ -1638,33 +1769,33 @@ export class SerebiiTable implements OnDestroy {
     if (detail.min_happiness != null) conditions.push(`Przyjaźń ≥ ${detail.min_happiness}`);
     if (detail.min_affection != null) conditions.push(`Przywiązanie ≥ ${detail.min_affection}`);
     if (detail.min_beauty != null) conditions.push(`Piękno ≥ ${detail.min_beauty}`);
-    if (detail.item) conditions.push(`Użyj: ${this.formatResource(detail.item.name)}`);
-    if (detail.held_item) conditions.push(`Trzyma: ${this.formatResource(detail.held_item.name)}`);
-    if (detail.time_of_day) conditions.push(({ day: 'Dzień', night: 'Noc', dusk: 'Zmierzch', 'full-moon': 'Pełnia' } as Record<string, string>)[detail.time_of_day] ?? this.formatResource(detail.time_of_day));
-    if (detail.location) conditions.push(`Miejsce: ${this.formatResource(detail.location.name)}`);
-    if (detail.known_move) conditions.push(`Zna atak: ${this.formatResource(detail.known_move.name)}`);
-    if (detail.known_move_type) conditions.push(`Zna atak typu ${this.formatResource(detail.known_move_type.name)}`);
+    if (detail.item) conditions.push(`Użyj: ${formatResource(detail.item.name)}`);
+    if (detail.held_item) conditions.push(`Trzyma: ${formatResource(detail.held_item.name)}`);
+    if (detail.time_of_day) conditions.push(TIME_OF_DAY_LABELS[detail.time_of_day] ?? formatResource(detail.time_of_day));
+    if (detail.location) conditions.push(`Miejsce: ${formatResource(detail.location.name)}`);
+    if (detail.known_move) conditions.push(`Zna atak: ${formatResource(detail.known_move.name)}`);
+    if (detail.known_move_type) conditions.push(`Zna atak typu ${formatResource(detail.known_move_type.name)}`);
     if (detail.gender === 1) conditions.push('Samica');
     if (detail.gender === 2) conditions.push('Samiec');
-    if (detail.trade_species) conditions.push(`Wymiana za ${this.formatResource(detail.trade_species.name)}`);
+    if (detail.trade_species) conditions.push(`Wymiana za ${formatResource(detail.trade_species.name)}`);
     else if (detail.trigger?.name === 'trade') conditions.push('Wymiana');
     if (detail.turn_upside_down) conditions.push('Odwróć konsolę');
     if (detail.needs_overworld_rain) conditions.push('Deszcz na zewnątrz');
     if (detail.near_special_rock) conditions.push('Przy specjalnej skale');
     if (detail.needs_multiplayer) conditions.push('Tryb wieloosobowy');
-    if (detail.party_species) conditions.push(`W drużynie: ${this.formatResource(detail.party_species.name)}`);
-    if (detail.party_type) conditions.push(`Pokémon typu ${this.formatResource(detail.party_type.name)} w drużynie`);
-    if (detail.region) conditions.push(`Region: ${this.formatResource(detail.region.name)}`);
-    if (detail.used_move) conditions.push(`Użyj ataku: ${this.formatResource(detail.used_move.name)}`);
+    if (detail.party_species) conditions.push(`W drużynie: ${formatResource(detail.party_species.name)}`);
+    if (detail.party_type) conditions.push(`Pokémon typu ${formatResource(detail.party_type.name)} w drużynie`);
+    if (detail.region) conditions.push(`Region: ${formatResource(detail.region.name)}`);
+    if (detail.used_move) conditions.push(`Użyj ataku: ${formatResource(detail.used_move.name)}`);
     if (detail.min_steps != null) conditions.push(`${detail.min_steps} kroków`);
     if (detail.min_move_count != null) conditions.push(`Użyj ataku ${detail.min_move_count} razy`);
     if (detail.min_damage_taken != null) conditions.push(`Otrzymaj ${detail.min_damage_taken} obrażeń`);
     if (detail.relative_physical_stats != null) conditions.push(detail.relative_physical_stats > 0 ? 'Atak wyższy od obrony' : detail.relative_physical_stats < 0 ? 'Obrona wyższa od ataku' : 'Atak równy obronie');
     if (detail.condition_expression) conditions.push('Szczególny warunek formy');
     if (includeRequiredForm && detail.required_pokemon_form) {
-      conditions.push(`Wymaga formy ${this.formatResource(detail.required_pokemon_form.name)}`);
+      conditions.push(`Wymaga formy ${formatResource(detail.required_pokemon_form.name)}`);
     }
-    if (!conditions.length && detail.trigger) conditions.push(this.formatResource(detail.trigger.name));
+    if (!conditions.length && detail.trigger) conditions.push(formatResource(detail.trigger.name));
     return conditions.join(' · ') || 'Szczegóły ewolucji niedostępne';
   }
 
@@ -1673,11 +1804,15 @@ export class SerebiiTable implements OnDestroy {
     const speciesNumber = Number(data.species.url.match(/pokemon-species\/(\d+)/)?.[1] ?? data.id);
     return {
       dex: `#${String(speciesNumber).padStart(3, '0')}`,
-      sprite: data.sprites.front_default ?? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${data.id}.png`,
+      speciesId: speciesNumber,
+      sprite: data.sprites.front_default ?? spriteUrl(data.id),
+      spriteId: String(data.id),
       name: this.evolutionDisplayName(data),
       slug: data.name,
-      types: data.types.map(({ type }) => this.formatResource(type.name)),
-      abilities: data.abilities.map(({ ability }) => this.formatResource(ability.name)),
+      types: data.types.map(({ type }) => formatResource(type.name)),
+      abilities: data.abilities.map(({ ability, is_hidden }) =>
+        formatResource(ability.name) + (is_hidden ? ' (ukryta)' : ''),
+      ),
       hp: stat('hp'), atk: stat('attack'), def: stat('defense'),
       spAtk: stat('special-attack'), spDef: stat('special-defense'), spd: stat('speed'),
       evYield: data.stats.filter((entry) => entry.effort > 0).map((entry) => ({ stat: entry.stat.name, amount: entry.effort })),
@@ -1685,31 +1820,34 @@ export class SerebiiTable implements OnDestroy {
   }
 
   private evolutionDisplayName(data: EvolutionPokemonApi): string {
-    const baseName = data.name.startsWith(`${data.species.name}-`) ? data.species.name : data.name;
-    return this.formatResource(baseName);
+          const baseName = data.name.startsWith(`${data.species.name}-`) ? data.species.name : data.name;
+    return formatResource(baseName);
   }
 
   private evolutionFormLabel(data: EvolutionPokemonApi): string {
     const suffix = data.name.startsWith(`${data.species.name}-`) ? data.name.slice(data.species.name.length + 1) : '';
-    const regionalNames: Record<string, string> = { alola: 'Alola', galar: 'Galar', hisui: 'Hisui', paldea: 'Paldea' };
-    const region = Object.keys(regionalNames).find((name) => suffix === name || suffix.startsWith(`${name}-`));
-    if (region) return regionalNames[region];
-    if (!suffix) return '';
-    return this.formatResource(suffix);
+    return suffix ? formatResource(suffix) : '';
   }
 
-  private formatResource(name: string): string {
-    return name.replaceAll('-', ' ').replace(/(^|\s)\w/g, (letter) => letter.toUpperCase());
+  evolutionCardLabel(prefix: string, card: Pick<EvolutionCard, 'name' | 'formLabel' | 'condition' | 'isCurrent'>): string {
+    const details = [card.formLabel, card.condition, card.isCurrent ? 'Wybrany Pokémon' : '']
+      .filter(Boolean)
+      .join(' · ');
+    return `${prefix}${card.name}${details ? ` (${details})` : ''}`;
   }
 
   openEvolution(evolution: EvolutionCard): void {
     this.preservedEraValue = this.sharedEraValue();
-    const isRegionalForm = ['Alola', 'Galar', 'Hisui', 'Paldea'].includes(evolution.formLabel);
-    const pokemon = isRegionalForm
-      ? { ...evolution.pokemon, name: `${evolution.name} (${evolution.formLabel})` }
-      : evolution.pokemon;
+    const slug = evolution.pokemon.slug;
+    const pokemon = { ...evolution.pokemon, name: slug ? pokemonDisplayName(slug) : evolution.name };
     this.selectedPokemon.set(pokemon);
+    this.resetDetailScroll();
     this.pokemonOpened.emit(pokemon);
+  }
+
+  private resetDetailScroll(): void {
+    const panel = this.detailPanel()?.nativeElement;
+    if (panel) panel.scrollTop = 0;
   }
 
   private async loadRegionalFormOptions(pokemon: PokemonEntry): Promise<void> {
@@ -1721,19 +1859,24 @@ export class SerebiiTable implements OnDestroy {
       const species = await loadSpeciesChain(current.species.url);
       const regionalNames = species.varieties
         .map(({ name }) => name)
-        .filter((name) => this.regionalRegion(name));
+        .filter((name) => regionalFormRegion(name) !== null);
       if (request !== this.regionalFormRequest || !regionalNames.length) return;
 
-      const names = [...new Set([current.species.name, ...regionalNames])];
+      const defaultVariety = species.varieties.find((variety) => variety.is_default)?.name ?? current.species.name;
+      const names = [...new Set([defaultVariety, ...regionalNames])];
       const regionLabels: Record<string, string> = {
         alola: 'Alola', galar: 'Galar', hisui: 'Hisui', paldea: 'Paldea',
       };
       this.regionalFormOptions.set(names.map((name) => {
-        const region = this.regionalRegion(name);
-        return { name, label: region ? regionLabels[region] : 'Zwykła' };
+        const region = regionalFormRegion(name);
+        if (!region) return { name, label: 'Zwykła' };
+        const regionIndex = name.lastIndexOf(`-${region}`);
+        const suffix = regionIndex >= 0 ? name.slice(regionIndex + region.length + 2) : '';
+        const regionLabel = regionLabels[region] ?? formatResource(region);
+        return { name, label: suffix ? `${regionLabel} · ${formatResource(suffix)}` : regionLabel };
       }));
       this.selectedRegionalForm.set(
-        this.regionalRegion(current.name) ? current.name : current.species.name,
+        regionalFormRegion(current.name) ? current.name : defaultVariety,
       );
     } catch {
       if (request === this.regionalFormRequest) this.regionalFormOptions.set([]);
@@ -1747,20 +1890,14 @@ export class SerebiiTable implements OnDestroy {
       const data = await loadEvolutionPokemon(name);
       if (request !== this.regionalFormRequest) return;
       const pokemon = this.evolutionEntry(data);
-      const region = this.regionalRegion(name);
-      if (region) {
-        const label = region[0].toUpperCase() + region.slice(1);
-        pokemon.name = `${pokemon.name} (${label})`;
-      }
+      pokemon.name = pokemonDisplayName(data.name);
+      this.selectedRegionalForm.set(name);
       this.selectedPokemon.set(pokemon);
+      this.resetDetailScroll();
       this.pokemonOpened.emit(pokemon);
     } catch {
       // Leave the current details open when the selected form cannot be loaded.
     }
-  }
-
-  private formatMoveName(name: string): string {
-    return name.replaceAll('-', ' ').replace(/(^|\s)\w/g, (letter) => letter.toUpperCase());
   }
 
   isFavorite(pokemon: PokemonEntry): boolean {
@@ -1768,29 +1905,28 @@ export class SerebiiTable implements OnDestroy {
   }
 
   pokemonId(pokemon: PokemonEntry): string {
-    const cached = this.pokemonIdCache.get(pokemon.sprite);
-    if (cached) return cached;
-    const id = pokemon.sprite.match(/\/pokemon\/(\d+)(?:\.png)?(?:[?#].*)?$/)?.[1] ?? pokemon.dex;
-    this.pokemonIdCache.set(pokemon.sprite, id);
-    return id;
+    return pokemon.spriteId ?? pokemonIdFromSprite(pokemon.sprite, pokemon.dex);
   }
 
   detailSprite(pokemon: PokemonEntry): string {
-    if (!this.showShiny()) return pokemon.sprite;
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${this.pokemonId(pokemon)}.png`;
+    return this.showShiny() ? shinySpriteUrl(this.pokemonId(pokemon)) : pokemon.sprite;
   }
 
-  onDetailSpriteError(): void {
-    if (this.showShiny()) this.showShiny.set(false);
+  onSpriteError(event: Event): void {
+    useFallbackSprite(event);
+  }
+
+  onDetailSpriteError(event: Event): void {
+    // A missing shiny sprite first falls back to the regular sprite.
+    if (this.showShiny()) {
+      this.showShiny.set(false);
+      return;
+    }
+    useFallbackSprite(event);
   }
 
   evStatLabel(stat: string): string {
-    const labels: Record<string, string> = {
-      hp: 'HP', attack: 'Atk', defense: 'Def',
-      'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'Spe',
-      Atak: 'Atk', Obrona: 'Def', 'Atak spec.': 'SpA', 'Obrona spec.': 'SpD', 'Szybkość': 'Spe',
-    };
-    return labels[stat] ?? stat;
+    return EV_STAT_LABELS[stat] ?? stat;
   }
 
   statPercent(value: number): number {

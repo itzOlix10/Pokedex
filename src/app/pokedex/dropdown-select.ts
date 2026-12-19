@@ -15,9 +15,12 @@ export interface SelectOption {
     <button
       type="button"
       class="dropdown-trigger"
-      [attr.aria-label]="ariaLabel()"
+      role="combobox"
+      [attr.aria-label]="ariaLabel() + ': ' + selectedLabel()"
       [attr.aria-expanded]="open()"
       aria-haspopup="listbox"
+      [attr.aria-controls]="listboxId"
+      [attr.aria-activedescendant]="open() ? activeOptionId() : null"
       (click)="toggle()"
       (keydown)="onKeydown($event)"
     >
@@ -30,10 +33,11 @@ export interface SelectOption {
       <span class="dropdown-caret" aria-hidden="true"></span>
     </button>
     @if (open()) {
-      <ul class="dropdown-list" role="listbox" [attr.aria-label]="ariaLabel()" [class.opens-up]="dropUp()">
-        @for (option of options(); track option.value) {
+      <ul class="dropdown-list" [attr.id]="listboxId" role="listbox" [attr.aria-label]="ariaLabel()" [class.opens-up]="dropUp()">
+        @for (option of options(); track option.value; let index = $index) {
           <li
             role="option"
+            [attr.id]="listboxId + '-opt-' + index"
             [attr.aria-selected]="option.value === value()"
             [class.is-selected]="option.value === value()"
             [class.is-active]="option.value === activeValue()"
@@ -164,6 +168,11 @@ export class DropdownSelect {
   readonly open = signal(false);
   readonly activeValue = signal('');
   readonly dropUp = signal(false);
+  readonly listboxId = `dropdown-listbox-${++nextDropdownId}`;
+  readonly activeOptionId = computed(() => {
+    const index = this.options().findIndex((option) => option.value === this.activeValue());
+    return index >= 0 ? `${this.listboxId}-opt-${index}` : null;
+  });
   readonly selectedLabel = computed(
     () => this.options().find((option) => option.value === this.value())?.label ?? this.value(),
   );
@@ -183,6 +192,7 @@ export class DropdownSelect {
     const rect = this.host.nativeElement.getBoundingClientRect();
     this.dropUp.set(innerHeight - rect.bottom < 260 && rect.top > 260);
     this.open.set(true);
+    this.scrollActiveIntoView();
   }
 
   close(): void {
@@ -209,6 +219,7 @@ export class DropdownSelect {
         this.activeValue.set(
           event.key === 'Home' ? (this.options()[0]?.value ?? '') : (this.options().at(-1)?.value ?? ''),
         );
+        this.scrollActiveIntoView();
         return;
       case 'Enter':
       case ' ':
@@ -239,5 +250,17 @@ export class DropdownSelect {
     const index = items.findIndex((option) => option.value === this.activeValue());
     const next = index < 0 ? 0 : (index + step + items.length) % items.length;
     this.activeValue.set(items[next].value);
+    this.scrollActiveIntoView();
+  }
+
+  private scrollActiveIntoView(): void {
+    setTimeout(() => {
+      const active = this.host.nativeElement.querySelector<HTMLElement>('li.is-active');
+      if (active && typeof active.scrollIntoView === 'function') {
+        active.scrollIntoView({ block: 'nearest' });
+      }
+    }, 0);
   }
 }
+
+let nextDropdownId = 0;

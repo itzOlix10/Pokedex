@@ -16,8 +16,11 @@ export interface RegionGroup {
 export interface PokemonEntry {
   dex: string;
   sprite: string;
+  /** Numeric PokeAPI id of the form, cached to avoid parsing sprite URLs repeatedly. */
+  spriteId?: string;
   name: string;
   slug?: string;
+  speciesId?: number;
   types: string[];
   abilities: string[];
   hp: number;

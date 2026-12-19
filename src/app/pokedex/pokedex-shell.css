@@ -7,6 +7,32 @@
   box-sizing: border-box;
 }
 
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #171c24;
+  color: #edf4fc;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 0.15s ease;
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid #8dbfff;
+  outline-offset: 2px;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
 .app-shell {
   min-height: 100vh;
   background: #0f1319;
@@ -239,6 +265,11 @@
   color: #edf4fc;
 }
 
+.text-button:focus-visible {
+  outline: 2px solid #8dbfff;
+  outline-offset: 2px;
+}
+
 .recent-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -260,6 +291,8 @@
   width: 66px;
   height: 66px;
   object-fit: contain;
+  image-rendering: pixelated;
+  flex: 0 0 auto;
 }
 
 .recent-card strong {
@@ -291,6 +324,35 @@
   margin: 0 0 10px;
   color: #8dbfff;
   font-size: 13px;
+}
+
+.loading-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.retry-button {
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.retry-button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.retry-button:focus-visible {
+  outline: 2px solid #8dbfff;
+  outline-offset: 2px;
 }
 
 .loader {
